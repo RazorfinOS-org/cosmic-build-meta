@@ -14,7 +14,7 @@ sources:
   url: github:pop-os/cosmic-protocols.git
   track: main
 
-  ref: 815b2c5df84a4a82eb8fb505343f8ebde6aefc38
+  ref: 7410f60f26c711ee4b69e42453cb913fbfeb1922
 variables:
   make-args: >-
     PREFIX="%{prefix}"
