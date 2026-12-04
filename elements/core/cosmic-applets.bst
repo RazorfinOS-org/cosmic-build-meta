@@ -29,7 +29,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-applets.git
   track: master
-  ref: epoch-1.12.0-0-gc0fca14c85d3f0f2c32065dbc5b3c6382afe89d8
+  ref: epoch-1.12.0-1-g6859d8ba039f4eba7f317d63d36cc3dd20023efe
 - kind: cargo2
   url: "crates:"
   ref:

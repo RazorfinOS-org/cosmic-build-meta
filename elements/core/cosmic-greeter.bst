@@ -29,7 +29,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-greeter.git
   track: master
-  ref: epoch-1.12.0-0-gd01786a53f82e1f1ad1fa9ca1634f0a4906fd84c
+  ref: epoch-1.12.0-2-g29792d8e4d12c379ddab2015eec36b9f984020df
 
 # res/background.jpg is a Git LFS object (~3.7 MB) -- the orion-nebula
 # image used as the greeter's `fallback_background` via include_bytes!
@@ -317,10 +317,6 @@ sources:
     version: 0.1.10
     sha: ba62675e8242a4c4e806d12f11d136e626e6c8361d6b829310732241652a178a
   - kind: registry
-    name: bindgen
-    version: 0.69.5
-    sha: 271383c67ccabffb7381723dea0672a673f292304fcb45c01cc648c7a8d58088
-  - kind: registry
     name: bit-set
     version: 0.8.0
     sha: 08807e080ed7f9d5433fa9b275196cfc35414f66a0c79d864dc51a0d825231a3
@@ -442,10 +438,6 @@ sources:
     version: 1.11.3
     sha: 02f0e023adb368345ce0ca6cdfc0f24a06554468d0e8503e14a0841de79bfa69
   - kind: registry
-    name: cexpr
-    version: 0.6.0
-    sha: 6fac387a98bb7c37292057cffc56d62ecb629900026402633ae9160df93a8766
-  - kind: registry
     name: cfg-expr
     version: 0.20.11
     sha: edd44d82755fb9210fb10d9daf8dd7e522da0efe1d5f263cffc5db07725663ff
@@ -465,10 +457,6 @@ sources:
     name: chrono
     version: 0.4.45
     sha: 1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327
-  - kind: registry
-    name: clang-sys
-    version: 1.9.1
-    sha: 157a8ba7b480713b56f4c09fd13fc3e0a22a5dfab8097ba61cbc5feef950788a
   - kind: registry
     name: clap_lex
     version: 1.1.2
@@ -867,10 +855,6 @@ sources:
     version: 1.1.1
     sha: 66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099
   - kind: registry
-    name: enum-repr
-    version: 0.2.6
-    sha: bad30c9c0fa1aaf1ae5010dab11f1117b15d35faf62cda4bbbc53b9987950f18
-  - kind: registry
     name: enumflags2
     version: 0.7.12
     sha: 1027f7680c853e056ebcec683615fb6fbbc07dbaa13b4d5d9442b146ded4ecef
@@ -1114,10 +1098,6 @@ sources:
     name: glam
     version: 0.25.0
     sha: 151665d9be52f9bb40fc7966565d39666f2d1e69233571b71b87791c7e0528b3
-  - kind: registry
-    name: glob
-    version: 0.3.4
-    sha: e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b
   - kind: registry
     name: glow
     version: 0.16.0
@@ -1505,10 +1485,6 @@ sources:
     sha: eae7b9aee968036d54dce06cebaefd919e4472e753296daccd6d344e3e2df0c2
   - kind: registry
     name: itertools
-    version: 0.12.1
-    sha: ba291022dbbd398a455acf126c1e341954079855bc60dfdda641363bd6922569
-  - kind: registry
-    name: itertools
     version: 0.14.0
     sha: 2b192c782037fadd9cfa75548310488aabdbf3d2da73885b31bd0abd03351285
   - kind: registry
@@ -1655,10 +1631,6 @@ sources:
     name: lazy_static
     version: 1.5.1
     sha: 20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb
-  - kind: registry
-    name: lazycell
-    version: 1.3.0
-    sha: 830d08ce1d1d941e6b30645f1a0eb5643013d835ce3779a5fc208261dbe10f55
   - kind: registry
     name: lebe
     version: 0.5.3
@@ -1812,10 +1784,6 @@ sources:
     version: 2.0.5
     sha: f7c44f8e672c00fe5308fa235f821cb4198414e1c77935c1ab6948d3fd78550e
   - kind: registry
-    name: minimal-lexical
-    version: 0.2.1
-    sha: 68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a
-  - kind: registry
     name: miniz_oxide
     version: 0.8.9
     sha: 1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316
@@ -1875,10 +1843,6 @@ sources:
     name: no_std_io2
     version: 0.9.4
     sha: 418abd1b6d34fbf6cae440dc874771b0525a604428704c76e48b29a5e67b8003
-  - kind: registry
-    name: nom
-    version: 7.1.3
-    sha: d273983c5a657a70a3e8f2a01329822f3b8c8172b73826411a55751e404a0a4a
   - kind: registry
     name: nom
     version: 8.0.0
@@ -2068,13 +2032,13 @@ sources:
     version: 0.7.7
     sha: 6e6eb142958d64335fb0e345c5b9ead2ecd6fc438c307e9d7d3c4fd428dbaf12
   - kind: registry
-    name: pam-client
-    version: 0.5.0
-    sha: 51bd776116a7ada5ebbe31f54cdc5b1030ed7265686cf7c8a21c057a2f8dab9a
+    name: pam-client2
+    version: 0.5.6
+    sha: 1b5ccccd7ec3047ba2347dfcff28cd57ba39613da9143c4364038ffb32d82fc3
   - kind: registry
-    name: pam-sys
-    version: 1.0.0-alpha5
-    sha: ce9484729b3e52c0bacdc5191cb6a6a5f31ef4c09c5e4ab1209d3340ad9e997b
+    name: pam-sys2
+    version: 1.0.2
+    sha: 63e07ea89c210813e1a48fc32cb358ba693aae8ca70163461e22d11f1884bf1d
   - kind: registry
     name: parking
     version: 2.2.1
@@ -2381,8 +2345,12 @@ sources:
     sha: 9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907
   - kind: registry
     name: rpassword
-    version: 6.0.1
-    sha: 2bf099a1888612545b683d2661a1940089f6c2e5a8e38979b2159da876bfd956
+    version: 7.5.4
+    sha: 2da316a15f47e3d053de9cb2c439650bd8fa4aaeb9365f2e5f27f492ff73c196
+  - kind: registry
+    name: rtoolbox
+    version: 0.0.6
+    sha: 9a1efe12a1469752d0e6ff5ebec0b6ef4924cc5c4c71046b0ec730040535819d
   - kind: registry
     name: rust-embed
     version: 8.14.0
@@ -2505,10 +2473,6 @@ sources:
     sha: f40ca3c46823713e0d4209592e8d6e826aa57e928f09752619fc696c499637f6
   - kind: registry
     name: shlex
-    version: 1.3.0
-    sha: 0fda2ff0d084019ba4d7c6f371c95d8fd75ce3524c3cb8fb653a3023f6323e64
-  - kind: registry
-    name: shlex
     version: 2.0.1
     sha: f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba
   - kind: registry
@@ -2622,10 +2586,6 @@ sources:
     repo: github:pop-os/dbus-settings-bindings
     name: switcheroo-control-zbus
     version: 1.0.0
-  - kind: registry
-    name: syn
-    version: 1.0.109
-    sha: 72b64191b275b66ffe2469e8af2c1cfe3bafa67b529ead792a6d0160888b4237
   - kind: registry
     name: syn
     version: 2.0.119

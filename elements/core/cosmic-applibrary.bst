@@ -16,7 +16,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-applibrary.git
   track: master
-  ref: epoch-1.12.0-0-gd95cb7a285e699f69857ef0b7fa8921610cd96f9
+  ref: epoch-1.12.0-2-gb279b90ba2a864a25f429796497c4736ac3d1f5b
 - kind: cargo2
   url: "crates:"
   ref:
