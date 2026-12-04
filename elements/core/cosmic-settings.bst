@@ -29,7 +29,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-settings.git
   track: master
-  ref: epoch-1.12.0-0-g33991c179a75e736b43488c6fc67af7604b5a3fa
+  ref: epoch-1.12.0-6-g88c95c489321374cca41c218095f3376290384eb
 - kind: cargo2
   url: "crates:"
   ref:

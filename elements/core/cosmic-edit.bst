@@ -23,7 +23,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-edit.git
   track: master
-  ref: epoch-1.12.0-0-ga741508e8465b2aea6a5496b93b329f148487aed
+  ref: epoch-1.12.0-1-ga6024cacb5194fa020f8787d4cc7265afb9eab22
 - kind: cargo2
   url: "crates:"
   ref:

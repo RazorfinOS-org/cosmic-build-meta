@@ -34,7 +34,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-comp.git
   track: master
-  ref: epoch-1.12.0-0-g0681eaf68324d2afd8cac175d1e10a22b7d34cdf
+  ref: epoch-1.12.0-16-g7c5b0230df75903f16db25e4124a96a7f1041fc7
 - kind: cargo2
   url: "crates:"
   ref:
@@ -212,7 +212,7 @@ sources:
     version: 0.5.0
     sha: 3b5ab9db53bcda568284df0fd39f6eac24ad6f7ba7ff1168b9e76eba6576b976
   - kind: git
-    commit: dd108aa99d7306110eef06da43eafc109e1ab151
+    commit: dfc68d1e1a1ff39ae4fd61bec570e79700a111dd
     repo: github:pop-os/libcosmic
     name: build_helpers
     version: 0.14.0
@@ -358,12 +358,12 @@ sources:
     version: 0.1.1
     sha: 77745e017f5edba1a9c1d854f6f3a52dac8a12dd5af5d2f54aecf61e43d80d30
   - kind: git
-    commit: dd108aa99d7306110eef06da43eafc109e1ab151
+    commit: dfc68d1e1a1ff39ae4fd61bec570e79700a111dd
     repo: github:pop-os/libcosmic
     name: cosmic-config
     version: 1.0.0
   - kind: git
-    commit: dd108aa99d7306110eef06da43eafc109e1ab151
+    commit: dfc68d1e1a1ff39ae4fd61bec570e79700a111dd
     repo: github:pop-os/libcosmic
     name: cosmic-config-derive
     version: 1.0.0
@@ -407,7 +407,7 @@ sources:
     version: 0.19.0
     sha: be17b688510d934ce13f48a2beba700e11583e281e0fda99c22bb256a14eda73
   - kind: git
-    commit: dd108aa99d7306110eef06da43eafc109e1ab151
+    commit: dfc68d1e1a1ff39ae4fd61bec570e79700a111dd
     repo: github:pop-os/libcosmic
     name: cosmic-theme
     version: 1.0.0
@@ -934,57 +934,57 @@ sources:
     version: 0.1.2
     sha: f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f
   - kind: git
-    commit: dd108aa99d7306110eef06da43eafc109e1ab151
+    commit: dfc68d1e1a1ff39ae4fd61bec570e79700a111dd
     repo: github:pop-os/libcosmic
     name: iced
     version: 0.14.0
   - kind: git
-    commit: dd108aa99d7306110eef06da43eafc109e1ab151
+    commit: dfc68d1e1a1ff39ae4fd61bec570e79700a111dd
     repo: github:pop-os/libcosmic
     name: iced_core
     version: 0.14.0
   - kind: git
-    commit: dd108aa99d7306110eef06da43eafc109e1ab151
+    commit: dfc68d1e1a1ff39ae4fd61bec570e79700a111dd
     repo: github:pop-os/libcosmic
     name: iced_debug
     version: 0.14.0
   - kind: git
-    commit: dd108aa99d7306110eef06da43eafc109e1ab151
+    commit: dfc68d1e1a1ff39ae4fd61bec570e79700a111dd
     repo: github:pop-os/libcosmic
     name: iced_futures
     version: 0.14.0
   - kind: git
-    commit: dd108aa99d7306110eef06da43eafc109e1ab151
+    commit: dfc68d1e1a1ff39ae4fd61bec570e79700a111dd
     repo: github:pop-os/libcosmic
     name: iced_graphics
     version: 0.14.0
   - kind: git
-    commit: dd108aa99d7306110eef06da43eafc109e1ab151
+    commit: dfc68d1e1a1ff39ae4fd61bec570e79700a111dd
     repo: github:pop-os/libcosmic
     name: iced_program
     version: 0.14.0
   - kind: git
-    commit: dd108aa99d7306110eef06da43eafc109e1ab151
+    commit: dfc68d1e1a1ff39ae4fd61bec570e79700a111dd
     repo: github:pop-os/libcosmic
     name: iced_renderer
     version: 0.14.0
   - kind: git
-    commit: dd108aa99d7306110eef06da43eafc109e1ab151
+    commit: dfc68d1e1a1ff39ae4fd61bec570e79700a111dd
     repo: github:pop-os/libcosmic
     name: iced_runtime
     version: 0.14.0
   - kind: git
-    commit: dd108aa99d7306110eef06da43eafc109e1ab151
+    commit: dfc68d1e1a1ff39ae4fd61bec570e79700a111dd
     repo: github:pop-os/libcosmic
     name: iced_tiny_skia
     version: 0.14.0
   - kind: git
-    commit: dd108aa99d7306110eef06da43eafc109e1ab151
+    commit: dfc68d1e1a1ff39ae4fd61bec570e79700a111dd
     repo: github:pop-os/libcosmic
     name: iced_wgpu
     version: 0.14.0
   - kind: git
-    commit: dd108aa99d7306110eef06da43eafc109e1ab151
+    commit: dfc68d1e1a1ff39ae4fd61bec570e79700a111dd
     repo: github:pop-os/libcosmic
     name: iced_widget
     version: 0.14.2
@@ -1192,7 +1192,7 @@ sources:
     version: 0.2.191
     sha: 65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a
   - kind: git
-    commit: dd108aa99d7306110eef06da43eafc109e1ab151
+    commit: dfc68d1e1a1ff39ae4fd61bec570e79700a111dd
     repo: github:pop-os/libcosmic
     name: libcosmic
     version: 1.0.0
@@ -1984,10 +1984,10 @@ sources:
     version: 1.16.5
     sha: 149309498a5f7334b12ddae0cad8aba81ce785fe91755068867e017cf98fee46
   - kind: git
-    commit: 8a270232f1bfc416c781273c98a3f52a812a0bba
+    commit: 840be4e6db402d2c3d92e624955e805a68604454
     repo: github:smithay/smithay.git
     query:
-      rev: 8a27023
+      rev: 840be4e
     name: smithay
     version: 0.7.0
   - kind: registry
@@ -2287,10 +2287,6 @@ sources:
     name: unicode-width
     version: 0.1.14
     sha: 7dd6e30e90baa6f72411720665d41d89b9a3d039dc45b8faea1ddd07f617f6af
-  - kind: registry
-    name: unicode-width
-    version: 0.2.3
-    sha: ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557
   - kind: registry
     name: url
     version: 2.5.8
@@ -2600,48 +2596,48 @@ sources:
     sha: 589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec
   - kind: registry
     name: winit
-    version: 0.31.0-beta.3
-    sha: f431156a3e4f0f1b35eaaf37674e55838e3652908c8088f570466274d1902e2b
+    version: 0.31.0-beta.4
+    sha: 453408a9f608e14c92c6c1b5ef0193e1699aee3bfb17b48cc5423c6ec2ae1806
   - kind: registry
     name: winit-android
-    version: 0.31.0-beta.3
-    sha: d5d60d944a564986b9311e325334cc22e7e4cf726dd0ff7475fd925404215af4
+    version: 0.31.0-beta.4
+    sha: d356e863a4adda4a0309e34a0cafbb9dd57be61cca7c7ae3de95a285938959cd
   - kind: registry
     name: winit-appkit
-    version: 0.31.0-beta.3
-    sha: 23343ec0ea7ac6aa72f38009a6ff66fb63bcf6395e0622fba72794d2a762ab42
+    version: 0.31.0-beta.4
+    sha: dd77d5b64db1abaf4ba11d08c1da69695f9c4fdc3ee19a543479872ef79e05c0
   - kind: registry
     name: winit-common
-    version: 0.31.0-beta.3
-    sha: e90422ff1c04502aaaac1dad1d099791c2bbb3fbb3f823019e0ce5cdeee04025
+    version: 0.31.0-beta.4
+    sha: 93ef82b1146fc93e6f60755e851152d708ede1f845eb73e8fdefc3192458ccf5
   - kind: registry
     name: winit-core
-    version: 0.31.0-beta.3
-    sha: b8af6307236c51847199950c15cf80e0481a250bb96ce9132f5026df4ad3d0f9
+    version: 0.31.0-beta.4
+    sha: 74158ad0526ab0f1e850b89f63a4513f4fee9178ef72b408bfb37f30a429d62e
   - kind: registry
     name: winit-orbital
-    version: 0.31.0-beta.3
-    sha: 278a8ae837902a3bc95dd2fd696d680da33f32130eecc29905358c9089cf6c50
+    version: 0.31.0-beta.4
+    sha: 321adbc811d8b15f34f6d6ec49afaff4cbc06c3e807e56de8eda6ec9d3466151
   - kind: registry
     name: winit-uikit
-    version: 0.31.0-beta.3
-    sha: 83315a3ea1739c8466cf23d35e3b0a2cb20c9515d8857666b633afef484740b5
+    version: 0.31.0-beta.4
+    sha: ed4addb22374bc174e41143c22608ed125590962157bdcb02415377b41ef1b5a
   - kind: registry
     name: winit-wayland
-    version: 0.31.0-beta.3
-    sha: 8b64ceed06de0c45886eef05102106abe1413e703384e337bc57c7e95b71f803
+    version: 0.31.0-beta.4
+    sha: 8352b11bc0d223a37bbbdb55d2250949917c313f3ee07a34da7d614d74fce69e
   - kind: registry
     name: winit-web
-    version: 0.31.0-beta.3
-    sha: f539be45f95cc297bdfb80569aef38d925d64aec4133852a4d3fc5cb3660f1c9
+    version: 0.31.0-beta.4
+    sha: 1c38d83a15b854abe625a3db8144ad9a5094899d9a0bc976b4edc4c233197563
   - kind: registry
     name: winit-win32
-    version: 0.31.0-beta.3
-    sha: 25fb480c41df01d351f656cbf3ad74013f8a9d22bb5b2dcab59f9167e7a0b6ec
+    version: 0.31.0-beta.4
+    sha: cf3b2326760dad4a8fe721a8c8a40fd4f7efb338ef468f340794ea1efcd5261e
   - kind: registry
     name: winit-x11
-    version: 0.31.0-beta.3
-    sha: bb5746cd907e514b7895491a1c6f7d0cb70077f9e16928cd74ae6f987ffd96aa
+    version: 0.31.0-beta.4
+    sha: eee2be0a6dce77b889b6f9040a349e8c2cea6c0c4257f0b61591d7e0d9a6dfaf
   - kind: registry
     name: winnow
     version: 0.7.15
@@ -2663,9 +2659,17 @@ sources:
     version: 0.13.2
     sha: 9993aa5be5a26815fe2c3eacfc1fde061fc1a1f094bf1ad2a18bf9c495dd7414
   - kind: registry
+    name: x11rb
+    version: 0.14.0
+    sha: 5a8885a854a8bfdf87a301e53e41b17c5f8f33639903131338b997b1eb614f44
+  - kind: registry
     name: x11rb-protocol
     version: 0.13.2
     sha: ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd
+  - kind: registry
+    name: x11rb-protocol
+    version: 0.14.0
+    sha: acf4d1bc32aa46eec18caa634ec3cf4c05bfa151f12b93b510b15190f69a1ca8
   - kind: registry
     name: xcursor
     version: 0.3.11

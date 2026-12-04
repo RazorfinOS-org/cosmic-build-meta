@@ -20,7 +20,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-player.git
   track: master
-  ref: epoch-1.12.0-0-geb64fd13052930a41856369e9a0887045ae33948
+  ref: epoch-1.12.0-2-gbbcb2c36cecb71a511e7478c7cfb0ec6b92ddd74
 - kind: cargo2
   url: "crates:"
   ref:
