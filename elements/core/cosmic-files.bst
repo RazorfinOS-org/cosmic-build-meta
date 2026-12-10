@@ -17,7 +17,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-files.git
   track: master
-  ref: epoch-1.12.0-0-gf120c0cc6f994b577e88943f7cd98dd561561400
+  ref: epoch-1.12.0-3-g6f249f97ed7fb4931ab21d3da51dc61c1188e024
 - kind: cargo2
   url: "crates:"
   ref:
@@ -356,7 +356,7 @@ sources:
     version: 0.5.0
     sha: 3b5ab9db53bcda568284df0fd39f6eac24ad6f7ba7ff1168b9e76eba6576b976
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: build_helpers
     version: 0.14.0
@@ -578,17 +578,17 @@ sources:
     version: 0.1.1
     sha: 77745e017f5edba1a9c1d854f6f3a52dac8a12dd5af5d2f54aecf61e43d80d30
   - kind: git
-    commit: 815b2c5df84a4a82eb8fb505343f8ebde6aefc38
+    commit: 7410f60f26c711ee4b69e42453cb913fbfeb1922
     repo: github:pop-os/cosmic-protocols
     name: cosmic-client-toolkit
     version: 0.2.0
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: cosmic-config
     version: 1.0.0
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: cosmic-config-derive
     version: 1.0.0
@@ -598,7 +598,7 @@ sources:
     name: cosmic-freedesktop-icons
     version: 0.4.0
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: cosmic-launch
     version: 0.1.0
@@ -608,15 +608,15 @@ sources:
     name: cosmic-mime-apps
     version: 0.2.0
   - kind: git
-    commit: 815b2c5df84a4a82eb8fb505343f8ebde6aefc38
+    commit: 7410f60f26c711ee4b69e42453cb913fbfeb1922
     repo: github:pop-os/cosmic-protocols
     name: cosmic-protocols
     version: 0.2.0
   - kind: git
-    commit: 212f39a25fde26b53edde98446ec8de5e52c8e31
+    commit: cbb9853311d0f8954c9f6754462f06be68cf7794
     repo: github:pop-os/cosmic-settings-daemon
     name: cosmic-settings-config
-    version: 1.11.0
+    version: 1.12.0
   - kind: git
     commit: 6ccc9fbf034220f0142bc907a7d7513b49aba0e1
     repo: github:pop-os/dbus-settings-bindings
@@ -627,7 +627,7 @@ sources:
     version: 0.19.0
     sha: be17b688510d934ce13f48a2beba700e11583e281e0fda99c22bb256a14eda73
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: cosmic-theme
     version: 1.0.0
@@ -1237,67 +1237,67 @@ sources:
     version: 0.1.2
     sha: f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: iced
     version: 0.14.0
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: iced_accessibility
     version: 0.1.0
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: iced_core
     version: 0.14.0
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: iced_debug
     version: 0.14.0
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: iced_futures
     version: 0.14.0
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: iced_graphics
     version: 0.14.0
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: iced_program
     version: 0.14.0
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: iced_renderer
     version: 0.14.0
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: iced_runtime
     version: 0.14.0
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: iced_tiny_skia
     version: 0.14.0
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: iced_wgpu
     version: 0.14.0
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: iced_widget
     version: 0.14.2
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: iced_winit
     version: 0.14.0
@@ -1678,7 +1678,7 @@ sources:
     version: 0.2.191
     sha: 65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a
   - kind: git
-    commit: be7937d5c2495d002311709d0e68c3f8f845265a
+    commit: ce87e281b371afc89f346cf3e1afaa9b3b73bcbc
     repo: github:pop-os/libcosmic.git
     name: libcosmic
     version: 1.0.0

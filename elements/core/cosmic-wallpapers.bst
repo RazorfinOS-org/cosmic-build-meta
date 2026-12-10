@@ -12,7 +12,7 @@ sources:
   url: github:pop-os/cosmic-wallpapers.git
   track: master
 
-  ref: epoch-1.12.0-0-gda595bba495cb8fc57f26505621fc25000218349
+  ref: epoch-1.12.0-3-gb68c1ef728573d83c6dec2f5666e24e313a00156
 
 # original/*.jpg are Git LFS objects in upstream; the git_repo plugin only
 # fetches the LFS *pointer* (~130 bytes) because we disable LFS smudge

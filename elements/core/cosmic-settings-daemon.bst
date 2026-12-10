@@ -29,7 +29,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-settings-daemon.git
   track: master
-  ref: epoch-1.12.0-3-g04001befac77e4afd52e132f3e6e71c61e8dd327
+  ref: epoch-1.12.0-7-gce59aedbff6b427094cfee094d9baaf76263967a
 - kind: cargo2
   url: "crates:"
   ref:
@@ -46,10 +46,6 @@ sources:
     name: aes
     version: 0.9.4
     sha: fc0fc36d7440d015b45468ba08a21e80e056ebbd014c611c6298bb7503e04bd1
-  - kind: registry
-    name: ahash
-    version: 0.7.9
-    sha: ae442e79f0396cdfccee3e4380cc8d4a9fabbd23dc4a25e1bcc7f960693104ed
   - kind: registry
     name: aho-corasick
     version: 1.1.5
@@ -1313,10 +1309,6 @@ sources:
     version: 0.16.4
     sha: 7f66e8d5d03f609abc3a39e6f08e4164ebf1447a732906d39eb9b99b7919ef39
   - kind: registry
-    name: lru
-    version: 0.7.8
-    sha: e999beba7b6e8345721bd280141ed958096a2e4abdf74f67ff4ce49b4b54e47a
-  - kind: registry
     name: lru-slab
     version: 0.1.3
     sha: 4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f
@@ -1388,14 +1380,6 @@ sources:
     name: memoffset
     version: 0.9.1
     sha: 488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a
-  - kind: registry
-    name: memoize
-    version: 0.6.0
-    sha: 71e73b7be6eeec913659aed78e8c72208f5e9c6a5fb7e0831a491946fd234104
-  - kind: registry
-    name: memoize-inner
-    version: 0.5.1
-    sha: 6dd8f89255d8ff313afabed9a3c83ef0993cc056679dfd001f5111a026f876f7
   - kind: git
     commit: f68595ee0e62fbd6589f4709b5aaa5c3c7ea5f6c
     repo: github:pop-os/window_clipboard.git
@@ -2089,10 +2073,6 @@ sources:
     name: swash
     version: 0.2.10
     sha: 6c2499c2d826531388872b2268718aed907a39bd785ab0dcfe57fab26283f92e
-  - kind: registry
-    name: syn
-    version: 1.0.109
-    sha: 72b64191b275b66ffe2469e8af2c1cfe3bafa67b529ead792a6d0160888b4237
   - kind: registry
     name: syn
     version: 2.0.119

@@ -20,7 +20,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-session.git
   track: master
-  ref: epoch-1.12.0-0-g3eaaa04844de1f5d8b1327471fd6fa8dd6cc3444
+  ref: epoch-1.12.0-1-g3b7be8f6dfc6c7681a865b922eb42f7301af9464
 - kind: cargo2
   url: "crates:"
   ref:

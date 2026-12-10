@@ -60,7 +60,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/xdg-desktop-portal-cosmic.git
   track: master
-  ref: epoch-1.12.0-0-ge046d1f29669e24d76fa7042e88e91dca8cdb782
+  ref: epoch-1.12.0-2-g80e1e13bfa6c96463c3043ac6802a8a1d9ef5568
 - kind: cargo2
   url: "crates:"
   ref:
