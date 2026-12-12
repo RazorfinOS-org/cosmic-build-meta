@@ -40,7 +40,8 @@ def main(workspace):
     fixture = daemon.disks.Disk('fixture', 'only-in-memory', 'Mock', 'test', 40 << 30, False, '')
     with tempfile.TemporaryDirectory() as tmp, patch.multiple(
             daemon, WORK=tmp, STATE=tmp + '/state', AUTOSTART=tmp + '/desktop',
-            CERT=tmp + '/no-cert', has_tpm2=lambda: False, installable_disks=lambda: [fixture],
+            CERT=tmp + '/no-cert', LAUNCHER=tmp + '/launcher', has_tpm2=lambda: False,
+            secure_boot_enabled=lambda: False, installable_disks=lambda: [fixture],
             subprocess=None):
         service = Fixture(bus, loop)
         # Run the fake worker synchronously: no real thread, no timing assumptions.

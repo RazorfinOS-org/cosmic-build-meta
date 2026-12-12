@@ -1,0 +1,15 @@
+[Unit]
+Description=COSMIC account setup and login on the second VT
+ConditionKernelCommandLine=cosmic.live
+After=systemd-user-sessions.service getty@tty2.service
+Conflicts=getty@tty2.service
+
+[Service]
+# Keep the greeter alive after setup. The next boot uses the image's tty1.
+ExecStart=/usr/bin/greetd --config /etc/greetd/setup.toml
+IgnoreSIGPIPE=no
+SendSIGHUP=yes
+KeyringMode=shared
+Restart=always
+RestartSec=1
+TimeoutStopSec=10

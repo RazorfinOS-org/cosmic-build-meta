@@ -38,6 +38,7 @@ from gi.repository import GLib
 
 import disks
 import origin
+import qr
 import strength
 
 BUS = 'dev.cosmonaut.Installer1'
@@ -51,10 +52,16 @@ MAPPING = 'cosmic-live-target'
 CRYPTSETUP = '/usr/lib/systemd/systemd-cryptsetup'
 CLEANUP_MARKER = '/etc/cosmic-live-cleanup-pending'
 AUTOSTART = '/etc/xdg/autostart/dev.cosmonaut.Installer.desktop'
+LAUNCHER = '/var/usrlocal/share/applications/dev.cosmonaut.Installer.desktop'
 LIVE_USER = 'live'
 # The first regular boot retries any incomplete Flatpak downloads.
 APPS_UNIT = 'cosmic-flatpak-preinstall'
-APPS_RESULT = f'{WORK}/apps-result'
+# Only the non-secret unit result is public and outlives acknowledgement.
+APPS_RESULT = '/run/cosmic-flatpak-result'
+SETUP_UNIT = 'cosmic-setup.service'
+SETUP_USER = 'cosmic-initial-setup'
+MIN_PROGRESS = 7.0
+SETUP_TIMEOUT = 45.0
 LIVE_OVERRIDE = '/etc/systemd/system/greetd.service.d/90-live.conf'
 LIVE_FS = '/var'  # writable mount of the live btrfs; /sysroot is read-only
 FS_IOC_ENABLE_VERITY = 0x40806685
@@ -307,6 +314,26 @@ def strip_autologin():
     run('systemctl', 'daemon-reload')
 
 
+def active_session(user, tty):
+    seat = run('loginctl', 'show-seat', 'seat0', '-p', 'ActiveSession', '--value').strip()
+    if not seat:
+        return ''
+    properties = run('loginctl', 'show-session', seat, '-p', 'Name', '-p', 'TTY')
+    info = dict(line.split('=', 1) for line in properties.splitlines() if '=' in line)
+    return seat if info.get('Name') == user and info.get('TTY') == tty else ''
+
+
+def setup_ready():
+    try:
+        return bool(active_session(SETUP_USER, 'tty2') and
+                    quiet('pgrep', '-u', SETUP_USER, '-x', 'cosmic-comp').returncode == 0 and
+                    quiet('pgrep', '-u', SETUP_USER, '-f',
+                          r'^/usr/bin/cosmic-initial-setup( |$)').returncode == 0)
+    except RuntimeError:
+        # logind may have changed sessions between the two queries.
+        return False
+
+
 def enable_unit(name, text):
     with open(f'/etc/systemd/system/{name}', 'w') as f:
         f.write(text)
@@ -447,6 +474,8 @@ class Installer(dbus.service.Object):
         self._mok_queued = False
         self._message = ''  # the error of a failed install, or a warning
         self._target_identity = None
+        self._cover = False
+        self._painted = threading.Event()
         self._restore()
 
     # -- state ------------------------------------------------------------
@@ -550,24 +579,46 @@ class Installer(dbus.service.Object):
               d.has_data, d.problem) for d in installable_disks()],
             signature='(sssstbs)')
 
-    @dbus.service.method(BUS, in_signature='', out_signature='bb',
-                         sender_keyword='sender')
+    @dbus.service.method(BUS, in_signature='', out_signature='bbb', sender_keyword='sender')
     def GetSecureBootState(self, sender=None):
         self._authorize(sender)
-        return secure_boot_enabled(), key_enrolled()
+        return secure_boot_enabled(), key_enrolled(), os.path.isfile(CERT)
+
+    @dbus.service.method(BUS, in_signature='s', out_signature='us', sender_keyword='sender')
+    def CheckPassphrase(self, text, sender=None):
+        self._authorize(sender)
+        return strength.level(str(text))
+
+    @dbus.service.method(BUS, in_signature='', out_signature='uay', sender_keyword='sender')
+    def RecoveryCode(self, sender=None):
+        self._authorize(sender)
+        if self._state != 'finished' or not self._key:
+            raise Refused('No recovery key is available.')
+        try:
+            side, pixels = qr.pixels(qr.modules(self._key), scale=4)
+            return side, dbus.ByteArray(pixels)
+        except qr.Unavailable:
+            # The text key remains available even on a damaged image.
+            return 0, dbus.ByteArray(b'')
+
+    @dbus.service.method(BUS, in_signature='', out_signature='', sender_keyword='sender')
+    def CoverReady(self, sender=None):
+        self._authorize(sender)
+        if self._cover:
+            self._painted.set()
 
     @dbus.service.method(BUS, in_signature='', out_signature='ssdsbs',
                          sender_keyword='sender')
     def GetStatus(self, sender=None):
         """state, step, fraction, recovery key, MOK enrolment queued, message.
 
-        The state is idle, preparing, installing, finished or failed. The
+        The state is idle, preparing, installing, handoff, finished or failed. The
         key is only given out once the install has finished, and is empty
         for a disk that is not encrypted.
         """
         self._authorize(sender)
         key = self._key if self._state == 'finished' else ''
-        return (self._state, self._step, self._fraction, key,
+        return ('handoff' if self._cover else self._state, self._step, self._fraction, key,
                 self._mok_queued, self._message)
 
     @dbus.service.method(BUS, in_signature='ssa{sv}', out_signature='',
@@ -604,6 +655,7 @@ class Installer(dbus.service.Object):
             # An unsigned image carries no key to enrol.
             want_sb = (bool(options.get('secure-boot', True))
                        and os.path.exists(CERT))
+            self._handoff_from = time.monotonic() + MIN_PROGRESS
             self._target_identity = (disk.name, disk.ident)
             self._state = 'preparing'
             self._message = ''
@@ -621,38 +673,57 @@ class Installer(dbus.service.Object):
                          args=(f'/dev/{disk.name}', encrypt, want_sb)).start()
 
     def _hand_over(self):
-        # greetd owns one VT, unlike GDM. Its normal initial_session uses a
-        # different runfile from the live one and will run exactly once.
-        # The daemon and its sleep inhibitor belong to the system, not the
-        # retiring session. The new account's autostart reconnects to us.
-        strip_autologin()
-        run('systemctl', 'restart', 'greetd.service')
-        quiet('loginctl', 'terminate-user', LIVE_USER)
+        # Don't take the seat during retryable preparation. Keep tty1 alive
+        # until tty2 owns the seat and both the compositor and wizard persist.
+        time.sleep(max(0, self._handoff_from - time.monotonic()))
+        self._painted.clear()
+        self._cover = True
+        try:
+            # If the client was closed, the migration must still proceed.
+            self._painted.wait(timeout=3)
+            live = active_session(LIVE_USER, 'tty1')
+            if not live:
+                raise RuntimeError('The live desktop is not active on tty1')
+            try:
+                run('systemctl', 'start', '--no-block', SETUP_UNIT)
+                deadline = time.monotonic() + SETUP_TIMEOUT
+                while time.monotonic() < deadline:
+                    if setup_ready():
+                        time.sleep(1)
+                        if setup_ready():
+                            break
+                    time.sleep(0.25)
+                else:
+                    raise RuntimeError('COSMIC Initial Setup did not become ready')
+            except Exception:
+                quiet('systemctl', 'stop', SETUP_UNIT)
+                quiet('loginctl', 'activate', live)
+                raise
+            log('account setup active on tty2; retiring the live session')
+            # Stop the live manager first so it cannot log the live user back in.
+            run('systemctl', 'stop', 'greetd.service')
+            quiet('loginctl', 'terminate-user', LIVE_USER)
+            strip_autologin()
+        finally:
+            self._cover = False
 
-    @dbus.service.method(BUS, in_signature='', out_signature='',
-                         sender_keyword='sender')
-    def Acknowledge(self, sender=None):
+    @dbus.service.method(BUS, in_signature='b', out_signature='', sender_keyword='sender')
+    def Acknowledge(self, restart, sender=None):
         """The user has seen the result and the recovery key: forget it and stop."""
         self._authorize(sender)
         if self._state != 'finished':
             raise Refused('The installation has not finished.')
-        for path in (AUTOSTART, STATE):
+        for path in (AUTOSTART, LAUNCHER, STATE):
             try:
                 os.unlink(path)
             except FileNotFoundError:
                 pass
         self._key = ''
         log('acknowledged; stopping')
-        # After the reply is on its way.
+        # One call so a restart cannot race the daemon exiting after acknowledgement.
+        if restart:
+            subprocess.Popen(['systemctl', 'reboot'])
         GLib.timeout_add(500, self._loop.quit)
-
-    @dbus.service.method(BUS, in_signature='', out_signature='',
-                         sender_keyword='sender')
-    def Restart(self, sender=None):
-        self._authorize(sender)
-        if self._state in ('preparing', 'installing'):
-            raise Refused('The installation is still running.')
-        subprocess.Popen(['systemctl', 'reboot'])
 
     # -- the install ------------------------------------------------------
     def _install(self, disk, encrypt, want_sb):
@@ -675,11 +746,15 @@ class Installer(dbus.service.Object):
         except Exception as e:
             self._failed(e, can_retry=False)
             return
+        # Start the unit before exposing the final page to avoid a race with
+        # the client's first status query. App downloads are not boot-critical.
+        try:
+            start_flatpak_preinstall()
+        except OSError as error:
+            log(f'Flatpak preinstall unavailable: {error}')
         self._state = 'finished'
         self._save()
         log('finished')
-        # The system is installed whether or not this works.
-        start_flatpak_preinstall()
         GLib.idle_add(lambda: self.InstallationFinished() and False)
 
     def _failed(self, error, can_retry):
@@ -803,7 +878,8 @@ class Installer(dbus.service.Object):
             self._hand_over()
         except Exception as error:
             log(f'could not start account setup: {error}')
-            self._message = 'Account setup did not start. Sign out after the installation finishes.'
+            self._message = ('Account setup did not start. Save your recovery key if shown, '
+                             'then restart from the installed disk to create your account.')
         zram = [d for d in before if 'zram' in d]
         seed = [d for d in before if 'zram' not in d]
         for d in zram:

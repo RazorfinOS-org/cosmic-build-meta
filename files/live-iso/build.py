@@ -56,6 +56,8 @@ LIVE_MASKS = [
     "flatpak-preinstall.service", "brew-setup.service",
     "brew-preinstall.service", "brew-preinstall.path",
     "bootc-fetch-apply-updates.timer", "boot.automount",
+    # logind must not start an automatic getty when greetd switches to setup.
+    "getty@tty2.service", "autovt@tty2.service",
     "efi.automount", "systemd-boot-random-seed.service",
     "systemd-boot-update.service",
 ]
@@ -70,7 +72,7 @@ IMAGE_PATHS = [
     "/usr/lib/modules/*/initramfs.img",
     "/usr/lib/bootc/install/cosmic-kargs.toml",
     "/usr/lib/systemd/boot/efi/systemd-boot*.efi*", "/usr/lib/bootc/kargs.d",
-    "/usr/lib/os-release",
+    "/usr/lib/os-release", "/usr/lib/cosmic/secure-boot",
 ]
 REFERENCE = re.compile(r"[a-z0-9.-]+(/[a-z0-9._-]+)+:[A-Za-z0-9._-]+")
 # A system account (below 1000) with SystemAccount=true in AccountsService:
@@ -353,10 +355,12 @@ def build(image: Path, out: Path, reference: str) -> None:
         run([*cfs, "oci", "dump", "cosmic:live"], stdout=handle)
     tool("extract.py", dump, repository / "objects", extracted, *IMAGE_PATHS)
     # Present only in images built with Secure Boot signing.
-    signed = subprocess.run(
-        [sys.executable, str(TOOLS / "extract.py"), str(dump), str(repository / "objects"),
-         str(extracted), "/usr/lib/cosmic/secure-boot"], stderr=subprocess.DEVNULL).returncode == 0
-    if not signed:
+    secure_boot = extracted / "usr/lib/cosmic/secure-boot"
+    signed = secure_boot.is_dir()
+    if signed:
+        # Enrollment requires mokutil in the running image, not the builder.
+        tool('extract.py', dump, repository / 'objects', extracted, '/usr/bin/mokutil')
+    else:
         print("image is not signed for Secure Boot")
     kernels = sorted((extracted / "usr/lib/modules").iterdir())
     if len(kernels) != 1:
@@ -420,8 +424,10 @@ def build(image: Path, out: Path, reference: str) -> None:
         directory.mkdir(parents=True, exist_ok=True)
     loader = extracted / f"usr/lib/systemd/boot/efi/systemd-boot{efi}.efi"
     signed_loader = loader.with_name(loader.name + ".signed")
-    secure_boot = extracted / "usr/lib/cosmic/secure-boot"
-    if (secure_boot / f"shim{efi}.efi").exists() and signed_loader.exists():
+    if signed:
+        # Never silently produce unsigned media when the signing tree exists.
+        if not signed_loader.is_file() or not (secure_boot / f'shim{efi}.efi').is_file():
+            raise BuildFailed('Incomplete Secure Boot chain: expected shim and signed systemd-boot')
         # Shim starts the loader under the name it was built with.
         shutil.copy(secure_boot / f"shim{efi}.efi", esp / "EFI/BOOT" / boot_name)
         shutil.copy(secure_boot / f"mm{efi}.efi", esp / "EFI/BOOT" / f"mm{efi}.efi")

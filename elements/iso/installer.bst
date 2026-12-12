@@ -4,6 +4,7 @@ build-depends:
 - core-deps/sandbox-tools.bst
 - freedesktop-sdk.bst:components/findutils.bst
 - freedesktop-sdk.bst:components/grep.bst
+- freedesktop-sdk.bst:components/libqrencode.bst
 - iso/client.bst
 sources:
 - kind: local
@@ -17,11 +18,16 @@ config:
     etc="%{tree}/etc" var="%{tree}/var"
     app="$var/opt/cosmic-installer"
     install -Dm755 -t "$app" %{libexecdir}/cosmic-install
-    install -Dm644 -t "$app" daemon.py cleanup.py disks.py origin.py strength.py
+    install -Dm644 -t "$app" daemon.py cleanup.py disks.py origin.py qr.py strength.py
+    # The junction installs libraries in its multiarch directory, not our libdir.
+    install -Dm644 /usr/lib/*/libqrencode.so.4 "$app/libqrencode.so"
+    install -Dm644 -t "$var/usrlocal/share/applications" data/dev.cosmonaut.Installer.desktop
+    install -Dm644 -t "$etc/profile.d" data/cosmic-live.sh
     install -Dm644 -t "$etc/xdg/autostart" data/dev.cosmonaut.Installer.desktop
     install -Dm644 -t "$var/home/live/.local/share/applications" data/dev.cosmonaut.Installer.desktop
     install -Dm644 -t "$etc/dbus-1/system.d" data/dev.cosmonaut.Installer1.conf
-    install -Dm644 -t "$etc/greetd" data/live.toml
+    install -Dm644 -t "$etc/greetd" data/live.toml data/setup.toml
+    install -Dm644 -t "$etc/systemd/system" data/cosmic-setup.service
     install -Dm644 -t "$etc/systemd/system/greetd.service.d" data/90-live.conf
     install -Dm644 -t "$etc/systemd/system" data/cosmic-installer.service data/cosmic-live-cleanup.service
     mkdir -p "$etc/systemd/system/multi-user.target.wants"
