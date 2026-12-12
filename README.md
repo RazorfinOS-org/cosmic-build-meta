@@ -9,7 +9,7 @@ The [COSMIC](https://github.com/pop-os/cosmic-epoch) desktop as a **bootc/OCI im
 - **Two GPU variants × an optional gaming axis** = four images. `cosmic` (Mesa, default) and `cosmic-nvidia` (NVIDIA proprietary driver, open kernel modules, EGL/GBM userspace, device-node and logind/udev glue) build from the same BST graph; only the top-level image stack differs. The `gaming` project option (`-o gaming true`, or `COSMIC_GAMING=true` in the Justfile) layers the gaming stack onto either GPU variant, producing `cosmic-gaming` and `cosmic-nvidia-gaming`.
 - **Gaming variant** (opt-in) inspired by Bazzite/OpenGamingCollective: adds the gaming stack **and swaps the kernel** for the Open Gaming Collective build (sched_ext schedulers, ntsync, handheld enablement) via a freedesktop-sdk junction override of `components/linux.bst` → `core-deps/linux-ogc.bst`. The stack itself is native Steam launcher/bootstrap, native gamescope + OGC game-mode session, host GameMode, Steam/controller udev rules, SDL controller DB, native MangoHud/vkBasalt, InputPlumber, Vulkan discovery glue, SDL/audio/input compatibility libraries, and first-boot Flathub preinstalls for Lutris, Heroic, Bottles, ProtonPlus, Protontricks, and GOverlay. The variant has been built and boot-tested end-to-end with the gaming stack present; broad gameplay validation is still pending. The default (non-gaming) image no longer ships Steam.
 - **Bootable image** (`bootable.raw`): boots into `cosmic-initial-setup` → `cosmic-greeter` → user session under QEMU + KVM + OVMF.
-- **Live ISO**: hybrid UEFI media with a native libcosmic client. The installer migrates the running Btrfs filesystem and hands the seat to COSMIC Initial Setup, without asking the user to reboot. Test on disposable VMs only until the new installation path has passed end to end.
+- **Live ISO**: hybrid UEFI media with a native libcosmic client. The installer migrates the running Btrfs filesystem and hands the seat to COSMIC Initial Setup, without asking the user to reboot. The x86_64 Mesa ISO has passed offline QEMU boot, migration and standalone disk boot, including passphrase and virtual TPM 2.0 installs. The native account creation and login flow has also been exercised in a plain-disk VM. Physical hardware and Secure Boot remain unverified; use disposable VMs.
 - **CI**: builds four OCI images, verifies signatures and provenance, and requires both standard and gaming media to pass QEMU installation checks before moving `nightly`.
 
 **Known caveats**
@@ -63,6 +63,7 @@ just validate                   # unit tests, pin checks and production graphs
 just check-installer            # compile and package the native client and service
 just iso                        # local OCI graph → .build-iso/cosmic-live.iso
 just test-iso                   # offline QEMU: USB, optical, migration, standalone boot
+just test-iso-encrypted         # passphrase + TPM 2.0 (also needs swtpm)
 ```
 
 `just iso IMAGE ORIGIN` instead imports a skopeo source such as `docker://ghcr.io/razorfinos-org/cosmic-nvidia@sha256:…` and records a **tagged** update origin such as `ghcr.io/razorfinos-org/cosmic-nvidia:nightly`. The local command trusts its input; CI verifies it first. `just iso` replaces `.build-iso/` on each run. Local builds need enough tmpfs space for the unpacked deployment.

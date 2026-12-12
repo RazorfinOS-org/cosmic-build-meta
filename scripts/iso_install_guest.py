@@ -41,13 +41,16 @@ def wait_for(predicate, message, timeout=180):
     raise RuntimeError(message)
 
 
-def test_disk(disks):
+def test_disk(disks, serial, diskseq):
     if len(disks) != 1:
         raise RuntimeError('Expected only the empty QEMU target, never the live seed')
-    name, identity, model, _, size, has_data, problem = disks[0]
+    name, identity, model, transport, size, has_data, problem = disks[0]
     seq, _, details = identity.partition('|')
-    if (name != 'vdb' or has_data or problem or size != 40 * 1024**3
-            or not seq.isdecimal() or details != f'{SERIAL}|{model}|{size}'):
+    # virtio-blk exposes its serial in sysfs and ID_SERIAL, but lsblk on
+    # this SDK only returns ID_SERIAL_SHORT. Never infer identity from size.
+    if (name != 'vdb' or transport != 'virtio' or has_data or problem or size != 40 * 1024**3
+            or serial != SERIAL or not seq.isdecimal() or seq != diskseq
+            or details not in (f'{SERIAL}|{model}|{size}', f'|{model}|{size}')):
         raise RuntimeError('Not the empty QEMU test disk')
     return disks[0]
 
@@ -71,9 +74,9 @@ def check():
         raise RuntimeError('Unexpected live update origin')
     proxy = dbus.SystemBus().get_object(BUS, '/dev/cosmonaut/Installer')
     daemon = dbus.Interface(proxy, dbus_interface=BUS)
-    disk = test_disk(daemon.GetDisks())
-    if output('lsblk', '-dno', 'SERIAL', '/dev/vdb') != SERIAL:
-        raise RuntimeError('Wrong disk serial')
+    target = Path('/sys/block/vdb')
+    disk = test_disk(daemon.GetDisks(), (target / 'serial').read_text().strip(),
+                     (target / 'diskseq').read_text().strip())
     mode = os.environ['TEST_UNLOCK']
     if mode not in ('plain', 'passphrase', 'tpm'):
         raise RuntimeError('Unexpected test mode')
@@ -118,8 +121,14 @@ def check():
         if target != '/dev/vdb2' or key or daemon.GetUnlock():
             raise RuntimeError('Unexpected plain installation layout')
     else:
-        if not key or daemon.GetUnlock() != mode or output('lsblk', '-dno', 'PKNAME', target) != 'vdb2':
-            raise RuntimeError('Wrong encrypted target or unlock method')
+        if not key or daemon.GetUnlock() != mode:
+            raise RuntimeError('Missing recovery key or wrong unlock method')
+        # lsblk -d omits the mapping's parent. Verify its only kernel backing
+        # device, not the spelling of the /dev/mapper alias Btrfs reported.
+        mapped = Path(target).resolve(strict=True)
+        parents = {p.name for p in (Path('/sys/class/block') / mapped.name / 'slaves').iterdir()}
+        if not mapped.name.startswith('dm-') or parents != {'vdb2'}:
+            raise RuntimeError(f'Unexpected encrypted root: {mapped} backed by {parents}')
         for secret in ([key, PASSPHRASE] if mode == 'passphrase' else [key]):
             subprocess.run(['cryptsetup', 'open', '--test-passphrase', '--key-file=-', '/dev/vdb2'],
                            input=secret.encode(), check=True)
@@ -132,6 +141,13 @@ def check():
         raise RuntimeError('Missing second-VT greeter')
     if origin() != source.replace('/cosmic-nvidia', '/cosmic'):
         raise RuntimeError('Expected the non-NVIDIA registry update origin')
+    # No NIC: if the remote could not be configured, never show the user
+    # a successful application download just because the remote list is empty.
+    if subprocess.run(['systemctl', 'is-failed', '--quiet', 'flathub-remote-add.service']).returncode == 0:
+        result = Path('/run/cosmic-flatpak-result')
+        wait_for(lambda: result.exists() and result.read_text().strip(), 'Missing app result', 45)
+        if result.read_text().strip() == 'success':
+            raise RuntimeError('Reported applications ready without a remote')
     print(f'{PASSED} migrated without reboot', flush=True)
 
 
@@ -141,6 +157,8 @@ if __name__ == '__main__':
             or Path(__file__).resolve() != Path(os.environ['CREDENTIALS_DIRECTORY']) / 'cosmic-install-check'
             or output('systemd-detect-virt', '--vm') not in ('qemu', 'kvm')):
         raise SystemExit('Refusing to run outside the isolated live test guest')
+    # The firmware may have left an unterminated escape sequence on ttyS0.
+    print(flush=True)
     try:
         check()
     except Exception as error:

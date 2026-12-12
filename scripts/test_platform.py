@@ -55,18 +55,24 @@ class Media(unittest.TestCase):
 
     def test_only_one_blank_serial_tagged_target(self):
         size = install.DISK_SIZE
-        row = ['vdb', f'2|{guest.SERIAL}||{size}', '', '', size, False, '']
-        self.assertEqual(guest.test_disk([row]), row)
+        row = ['vdb', f'2|{guest.SERIAL}||{size}', '', 'virtio', size, False, '']
+        self.assertEqual(guest.test_disk([row], guest.SERIAL, '2'), row)
+        blank = row.copy()
+        blank[1] = f'2|||{size}'
+        self.assertEqual(guest.test_disk([blank], guest.SERIAL, '2'), blank)
+        for serial, seq in [('', '2'), ('wrong', '2'), (guest.SERIAL, '3')]:
+            with self.assertRaises(RuntimeError):
+                guest.test_disk([blank], serial, seq)
         self.assertIn('serial=' + guest.SERIAL, install.target_arguments(Path('disk'))[-1])
         for devices in ([], [row, row]):
             with self.assertRaises(RuntimeError):
-                guest.test_disk(devices)
+                guest.test_disk(devices, guest.SERIAL, '2')
         for i, value in [(0, 'vda'), (1, '2|wrong||1'), (1, '||'), (2, 'other'),
-                         (4, 1), (5, True), (6, 'mounted')]:
+                         (1, f'2|wrong||{size}'), (3, 'usb'), (4, 1), (5, True), (6, 'mounted')]:
             wrong = row.copy()
             wrong[i] = value
             with self.subTest(field=i), self.assertRaises(RuntimeError):
-                guest.test_disk([wrong])
+                guest.test_disk([wrong], guest.SERIAL, '2')
 
     def test_guest_requires_end_marker_and_fails_on_emergency(self):
         self.assertIsNone(install.result(guest.PASSED))

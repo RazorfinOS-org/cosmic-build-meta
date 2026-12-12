@@ -219,13 +219,13 @@ fn cover_ready() -> Task<Message> {
     )
 }
 fn disk_name(d: &Disk) -> String {
-    format!(
-        "{}  ·  {:.1} GB  ·  {}  ·  /dev/{}",
-        d.2,
-        d.4 as f64 / 1e9,
-        d.3,
-        d.0
-    )
+    let capacity = format!("{:.1} GB", d.4 as f64 / 1e9);
+    let path = format!("/dev/{}", d.0);
+    [d.2.as_str(), &capacity, &d.3, &path]
+        .into_iter()
+        .filter(|field| !field.is_empty())
+        .collect::<Vec<_>>()
+        .join("  ·  ")
 }
 impl Installer {
     fn valid(&self) -> bool {

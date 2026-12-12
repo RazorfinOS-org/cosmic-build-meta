@@ -369,7 +369,11 @@ def start_flatpak_preinstall():
               '-p', 'Wants=network-online.target', '-p', 'Restart=on-failure',
               '-p', 'RestartSec=30', '-p', 'StartLimitIntervalSec=600',
               '-p', 'StartLimitBurst=3', '-p', f'ExecStopPost={record}',
-              '/usr/bin/flatpak', 'preinstall', '-y')
+              # Without a configured remote, `flatpak preinstall` can report
+              # success while installing nothing. Retry setup in this unit so
+              # its result reflects offline failures without blocking login.
+              '/bin/sh', '-ec', 'systemctl start flathub-remote-add.service; '
+              'exec /usr/bin/flatpak preinstall -y --noninteractive')
     if r.returncode != 0:
         log(f'flatpak preinstall not started: {(r.stderr or r.stdout).strip()}')
 
