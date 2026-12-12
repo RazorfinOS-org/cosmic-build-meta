@@ -102,10 +102,9 @@ bst *args:
     # container below); the host has ~200G free, so 200G is safe.
     # Adjust if you start hitting host disk pressure -- BST will LRU
     # evict to stay under quota.
-    cat > "${HOME}/.config/buildstream/buildstream.conf" <<'CFG'
-    cache:
-      quota: 200G
-    CFG
+    if [ ! -e "${HOME}/.config/buildstream/buildstream.conf" ]; then
+        printf 'cache:\n  quota: 200G\n' > "${HOME}/.config/buildstream/buildstream.conf"
+    fi
     # BST_FLAGS env var allows CI to inject --no-interactive, --config, etc.
     # Word-splitting is intentional here (flags are space-separated).
     # shellcheck disable=SC2086
@@ -597,6 +596,9 @@ chunk-variant variant="cosmic":
         echo "error: setfattr not found; install the 'attr' package" >&2; exit 1; }
     sudo files/chunkah/assign-components.sh "${rootfs}"
 
+    echo "==> Restoring ownership BuildStream can't carry"
+    sudo files/chunkah/fix-ownership.sh "${rootfs}"
+
     echo "==> Running chunkah (max-layers {{chunk_max_layers}})"
     sudo podman run --rm \
         --security-opt label=disable \
@@ -623,7 +625,7 @@ chunk-variant variant="cosmic":
     echo "==> Loading chunked image into podman storage as ${ref}"
     sudo skopeo copy "oci:${outdir}/img" "containers-storage:${ref}"
 
-    echo "==> Verifying setuid survived the round-trip"
+    echo "==> Verifying setuid modes and owners survived the round-trip"
     vcid="$(sudo podman create "${ref}" true)"
     vroot="$(sudo podman mount "${vcid}")"
     sudo files/chunkah/check-setuid.sh "${vroot}" || \
@@ -828,6 +830,13 @@ track *elements:
 [group('track')]
 track-all:
     just bst source track --deps all core/deps.bst
+
+# New upstream apps never show up in `track-all`, which only follows
+# existing elements; deliberate skips live in files/epoch/ignore.txt.
+# Fail if pop-os/cosmic-epoch has a submodule that no element sources
+[group('track')]
+epoch-drift:
+    files/epoch/check-drift.sh
 
 # Track the OGC kernel (follows v7.2.*-ogc* tags). Kernel only, not the
 # gaming stack: gamescope's vendored git_module pins break under blind

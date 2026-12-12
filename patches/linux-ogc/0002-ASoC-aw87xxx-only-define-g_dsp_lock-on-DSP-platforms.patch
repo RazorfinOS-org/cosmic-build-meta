@@ -3,7 +3,7 @@ Subject: [PATCH] ASoC: aw87xxx: only define g_dsp_lock on DSP platforms
 
 The mutex is only used inside the AW_MTK/AW_QCOM_OPEN_DSP_PLATFORM
 blocks, so on x86 it is unused and fails the build under -Werror.
-Carried against v7.2.6-ogc1; drop once OGC takes the fix.
+Carried by Dakota against v7.2.6-ogc1; drop once OGC takes the fix.
 ---
 --- a/sound/soc/codecs/aw87xxx/aw87xxx_dsp.c
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_dsp.c

@@ -22,6 +22,12 @@ depends:
   - freedesktop-sdk.bst:components/xfsprogs.bst
   - freedesktop-sdk.bst:components/dosfstools.bst
   - freedesktop-sdk.bst:components/lvm2.bst
+  # The Btrfs installer migrates the running OS, not a separate payload.
+  # Only its UI and service are in the seed overlay; tools come from /usr.
+  - freedesktop-sdk.bst:components/mdadm.bst
+  - freedesktop-sdk.bst:components/python3-dbus.bst
+  - freedesktop-sdk.bst:components/pygobject.bst
+  - freedesktop-sdk.bst:components/pwquality.bst
   # Partition editor (parted/partprobe). Needed by `bootc install
   # to-disk` for non-trivial layouts and by users repairing partition
   # tables after a botched flash.

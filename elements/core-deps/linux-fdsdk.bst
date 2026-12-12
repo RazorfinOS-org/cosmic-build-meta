@@ -91,7 +91,7 @@ config:
   - |
     # Drop expectations only for options this newer stable tree no longer
     # offers. Existing symbols whose dependencies are unmet remain failures.
-    find . -name 'Kconfig*' -exec grep -h '^\(menu\)\{0,1\}config ' {} + \
+    find . -name 'Kconfig*' -exec grep -h '^[[:space:]]*\(menu\)\{0,1\}config[[:space:]]' {} + \
       | awk '{print $2}' | sort -u > .kconfig-symbols
     cp expected-configs expected-configs.orig
     while IFS= read -r cfg; do
@@ -183,8 +183,12 @@ public:
 sources:
 - kind: git_repo
   url: kernel:pub/scm/linux/kernel/git/stable/linux.git
-  track: v7.2.2
-  ref: v7.2.2-0-g52c36105f76e96b638152a42e735f2e7767ed946
+  track: v7.3*
+  exclude:
+  - v7.3-rc*
+  ref: v7.3.8-0-g5c986616994475d0e5f56f22dfddd2fadcd2c07b
+- kind: patch_queue
+  path: patches/linux
 - kind: local
   path: files/linux-ogc/config-utils.sh
 - kind: local
