@@ -26,23 +26,6 @@ depends:
   # Kernel firmware + initramfs (kernel itself comes via cosmic-deps/deps.bst)
   - oci/initramfs.bst
 
-  # /etc/ld.so.conf + ld.so.cache regeneration at OCI compose time. FDSDK's
-  # integration/ldconfig.bst lays down a stock /etc/ld.so.conf and registers
-  # an integration-command that runs `ldconfig` against the composed root,
-  # so /etc/ld.so.cache reflects every staged shared library at the moment
-  # the OCI artifact is sealed -- including anything cosmic-deps-nvidia
-  # drops into /usr/lib/x86_64-linux-gnu/ (libGLX_nvidia, libEGL_nvidia,
-  # libnvidia-*). Without this, the cache file inherited from FDSDK's base
-  # is stale w.r.t. our additions; libglvnd's dlopen("libEGL_nvidia.so.0")
-  # fails, falls through to 50_mesa.json, and the entire desktop renders
-  # on llvmpipe at ~1 fps.
-  #
-  # Dakota / gnome-build-meta inherit this via FDSDK's oci/layers/minimal-
-  # stack.bst; we built our OCI chain from scratch and missed it. Pulling
-  # it in here covers BOTH the cosmic and cosmic-nvidia variants because
-  # oci/cosmic-nvidia/stack.bst depends on this stack.
-  - freedesktop-sdk.bst:integration/ldconfig.bst
-
 # Gaming host support + curated non-Steam launcher/tool Flatpak preinstalls,
 # only in the gaming variant (`-o gaming true`). This is the Bazzite-inspired
 # layer: native Steam, gamescope game mode, GameMode, Steam controller rules,
@@ -59,6 +42,15 @@ depends:
 public:
   bst:
     integration-commands:
+    # glibc stages an empty ld.so.conf over FDSDK's integration file. Set
+    # the include after staging all variants, or dri_gbm.so cannot find
+    # libgallium and cosmic-comp exits before bringing up any outputs.
+    - |
+      echo 'include /etc/ld.so.conf.d/*.conf' > /etc/ld.so.conf
+      ldconfig
+      ldconfig -p | grep 'libgallium-.* => .*/GL/default/lib/'
+      rm -rf /var/cache/ldconfig
+
     # Layout mandated by bootc / ostree
     - mkdir -p /boot
     - mkdir -p /sysroot
