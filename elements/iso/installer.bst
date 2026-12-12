@@ -20,6 +20,7 @@ config:
     app="$var/opt/cosmic-installer"
     install -Dm755 -t "$app" %{libexecdir}/cosmic-install
     install -Dm644 -t "$app" daemon.py cleanup.py disks.py origin.py qr.py strength.py
+    install -Dm755 origin.py "$etc/systemd/system-generators/cosmic-live-gpu"
     # The junction installs libraries in its multiarch directory, not our libdir.
     install -Dm644 /usr/lib/*/libqrencode.so.4 "$app/libqrencode.so"
     install -Dm644 -t "$var/usrlocal/share/applications" data/dev.cosmonaut.Installer.desktop

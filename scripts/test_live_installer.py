@@ -462,6 +462,22 @@ class Origin(unittest.TestCase):
             self._add_pci(pci, "0000:01:00.1", "0x040300", "0x10de")  # NVIDIA HDMI audio
             self.assertFalse(origin.has_nvidia_gpu(pci))
 
+    def test_live_masks_only_without_display_gpu_and_on_live_boot(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            units, pci = Path(tmp) / 'generator', Path(tmp) / 'pci'
+            units.mkdir()
+            self._add_pci(pci, '00:02.0', '0x030000', '0x8086')
+            origin.live_masks(units, 'root=LABEL=cosmic-live quiet', pci)
+            self.assertFalse(list(units.iterdir()))
+            origin.live_masks(units, 'ro cosmic.live quiet', pci)
+            self.assertEqual({u.name for u in units.iterdir()}, set(origin.NVIDIA_UNITS))
+            for link in units.iterdir():
+                self.assertEqual(link.readlink(), Path('/dev/null'))
+                link.unlink()
+            self._add_pci(pci, '01:00.0', '0x030200', '0x10de')
+            origin.live_masks(units, 'ro cosmic.live quiet', pci)
+            self.assertFalse(list(units.iterdir()))
+
     def test_missing_sysfs_returns_false(self) -> None:
         self.assertFalse(origin.has_nvidia_gpu(Path("/nonexistent/pci/devices")))
 

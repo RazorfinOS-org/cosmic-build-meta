@@ -64,6 +64,28 @@ def origin(deploy=Path('/sysroot/state/deploy')):
     return config['origin']['container-image-reference']
 
 
+def check_live_access():
+    # The harness itself runs as root to inspect the disk after the handoff.
+    # Use fresh bus connections to test the real client's authorization too.
+    probe = '''
+import dbus, os, sys
+bus = sys.argv[1]
+client = dbus.Interface(dbus.SystemBus().get_object(bus, '/dev/cosmonaut/Installer'), bus)
+try:
+    disks = client.GetDisks()
+except dbus.DBusException as error:
+    if os.getuid() != 65534 or error.get_dbus_name() != 'org.freedesktop.DBus.Error.AccessDenied':
+        raise
+else:
+    if os.getuid() != 900 or not any(row[0] == 'vdb' for row in disks):
+        raise RuntimeError('Unexpected installer access or missing target')
+'''
+    for uid in (900, 65534):
+        subprocess.run(['/usr/bin/python3', '-I', '-c', probe, BUS], user=uid, group=uid,
+                       extra_groups=[], check=True, timeout=30)
+    print(f'{PREFIX} live user can select target; unrelated user denied', flush=True)
+
+
 def check():
     import dbus
     boot = Path('/proc/sys/kernel/random/boot_id').read_text()
@@ -77,6 +99,7 @@ def check():
     target = Path('/sys/block/vdb')
     disk = test_disk(daemon.GetDisks(), (target / 'serial').read_text().strip(),
                      (target / 'diskseq').read_text().strip())
+    check_live_access()
     mode = os.environ['TEST_UNLOCK']
     if mode not in ('plain', 'passphrase', 'tpm'):
         raise RuntimeError('Unexpected test mode')

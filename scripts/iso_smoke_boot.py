@@ -55,6 +55,7 @@ ExecStartPre=/usr/bin/test ! -e /var/opt/cosmic-installer
 ExecStartPre=/usr/bin/test ! -e /etc/greetd/live.toml
 ExecStartPre=/usr/bin/test ! -e /etc/greetd/setup.toml
 ExecStartPre=/usr/bin/test ! -e /etc/systemd/system/cosmic-setup.service
+ExecStartPre=/usr/bin/test ! -e /etc/systemd/system-generators/cosmic-live-gpu
 ExecStartPre=/usr/bin/test ! -e /var/usrlocal/share/applications/dev.cosmonaut.Installer.desktop
 ExecStartPre=/usr/bin/test ! -e /var/usrlocal/share/icons/hicolor/scalable/apps/dev.cosmonaut.Installer.svg
 ExecStartPre=/bin/sh -ec '! getent passwd live && ! grep -qw cosmic.live /proc/cmdline'"""
@@ -206,7 +207,10 @@ def boot(image: Path, media: str, timeout: int, log: Path | None,
         elapsed = int(time.monotonic() - started)
         console = serial.read_text(errors="replace")
         for unit in failed_units(console):
-            print(f"::warning::{image.name}: {unit} failed during boot")
+            if unit.startswith('nvidia-'):
+                result = result or f'{unit} failed on a guest without an NVIDIA GPU'
+            else:
+                print(f"::warning::{image.name}: {unit} failed during boot")
         if result:
             print(console[-3000:], file=sys.stderr)
             print(f"FAIL ({media}): {result}", file=sys.stderr)

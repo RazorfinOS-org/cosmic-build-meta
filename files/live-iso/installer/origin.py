@@ -1,3 +1,4 @@
+#!/usr/bin/python3 -I
 """Choose the installed system's update origin based on GPU hardware.
 
 The unified live ISO is built from the NVIDIA image so NVIDIA machines get
@@ -81,6 +82,14 @@ def has_nvidia_gpu(pci_root: Path = PCI_DEVICES) -> bool:
         if vendor == NVIDIA_VENDOR:
             return True
     return False
+
+
+def live_masks(output: Path, cmdline: str, pci_root: Path = PCI_DEVICES) -> None:
+    """Mask GPU-only units for this live boot, not on the installed disk."""
+    if 'cosmic.live' not in cmdline.split() or has_nvidia_gpu(pci_root):
+        return
+    for unit in NVIDIA_UNITS:
+        (output / unit).symlink_to('/dev/null')
 
 
 def non_nvidia_reference(reference: str) -> str:
@@ -197,3 +206,11 @@ def hold_nvidia_back(etc: str | Path = "/etc") -> None:
         if link.is_symlink() or link.exists():
             link.unlink()
         link.symlink_to(target)
+
+
+if __name__ == '__main__':
+    # systemd generator: /etc is available before /var is mounted. Use the
+    # normal generator directory so explicit administrator overrides win.
+    import sys
+    if Path(NVIDIA_IMAGE_MARKER).exists():
+        live_masks(Path(sys.argv[1]), Path('/proc/cmdline').read_text())
