@@ -51,6 +51,13 @@ public:
       ldconfig -p | grep 'libgallium-.* => .*/GL/default/lib/'
       rm -rf /var/cache/ldconfig
 
+    # A stale cosmic-bg default silently produces a blank desktop.
+    - |
+      for entry in /usr/share/cosmic/com.system76.CosmicBackground*/v1/all; do
+        image=$(sed -n 's/.*source: Path("\([^"]*\)").*/\1/p' "$entry")
+        test -s "$image" || { echo "Missing wallpaper for $entry: $image" >&2; exit 1; }
+      done
+
     # Layout mandated by bootc / ostree
     - mkdir -p /boot
     - mkdir -p /sysroot
