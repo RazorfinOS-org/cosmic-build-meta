@@ -274,10 +274,10 @@ iso image="" origin="":
 # Boot the seed without network, then migrate it to a disposable QEMU disk and boot that disk.
 [group('image')]
 [positional-arguments]
-test-iso path=".build-iso/cosmic-live.iso":
-    python3 scripts/iso_smoke_boot.py "$1" --media usb --log build/iso-logs/live.log
-    python3 scripts/iso_smoke_boot.py "$1" --media cd --log build/iso-logs/optical.log
-    python3 scripts/iso_install_test.py "$1" --log build/iso-logs/install.log
+test-iso path=".build-iso/cosmic-live.iso" logs="build/iso-logs":
+    python3 scripts/iso_smoke_boot.py "$1" --media usb --log "$2/live.log"
+    python3 scripts/iso_smoke_boot.py "$1" --media cd --log "$2/optical.log"
+    python3 scripts/iso_install_test.py "$1" --log "$2/install.log"
 
 # Exercise the encrypted paths with fresh disks and isolated TPM state.
 [group('image')]
@@ -285,6 +285,24 @@ test-iso path=".build-iso/cosmic-live.iso":
 test-iso-encrypted path=".build-iso/cosmic-live.iso":
     python3 scripts/iso_install_test.py "$1" --unlock passphrase --log build/iso-logs/passphrase.log
     python3 scripts/iso_install_test.py "$1" --unlock tpm --log build/iso-logs/tpm.log
+
+# Use the same host-backed seed builder and test guest as release CI. As
+# with `just iso`, each variant replaces .build-iso/. Keep separate logs.
+[group('image')]
+test-pr-images:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for variant in cosmic cosmic-nvidia; do
+        image=$(just _effective-image "$variant")
+        origin="ghcr.io/razorfinos-org/$image:nightly"
+        python3 scripts/live_iso.py --artifact "$variant" "$origin"
+        jq -e --arg origin "$origin" '.image_reference == $origin' .build-iso/cosmic-live.json
+        just test-iso .build-iso/cosmic-live.iso "build/iso-logs-$image"
+        if [[ $image == cosmic ]]; then
+            just test-iso-encrypted
+        fi
+        df -h .
+    done
 
 # Compile the Rust client using the locked sources staged by BuildStream.
 [group('dev')]
@@ -296,6 +314,7 @@ check-installer:
 lint-shell:
     shellcheck -S warning -s sh files/live-iso/installer/data/cosmic-live.sh
     shellcheck -S warning -s bash -e SC2154 files/initramfs/modules/*/module.sh
+    shellcheck -S warning -s bash files/linux-ogc/*.sh
     shellcheck -S warning files/chunkah/*.sh files/epoch/*.sh files/live-iso/initrd/sprout files/initramfs/*.sh files/oci/greetd/cosmic-* files/oci/homebrew/brew-preinstall files/oci/debug/cosmic-debug-dump
 
 # Offline regression suite plus every production build graph.

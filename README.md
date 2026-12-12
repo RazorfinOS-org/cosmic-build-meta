@@ -66,7 +66,7 @@ just test-iso                   # offline QEMU: USB, optical, migration, standal
 just test-iso-encrypted         # passphrase + TPM 2.0 (also needs swtpm)
 ```
 
-`just iso IMAGE ORIGIN` instead imports a skopeo source such as `docker://ghcr.io/razorfinos-org/cosmic-nvidia@sha256:…` and records a **tagged** update origin such as `ghcr.io/razorfinos-org/cosmic-nvidia:nightly`. The local command trusts its input; CI verifies it first. `just iso` replaces `.build-iso/` on each run. Local builds need enough tmpfs space for the unpacked deployment.
+`just iso IMAGE ORIGIN` instead imports a skopeo source such as `docker://ghcr.io/razorfinos-org/cosmic-nvidia@sha256:…` and records a **tagged** update origin such as `ghcr.io/razorfinos-org/cosmic-nvidia:nightly`. The local command trusts its input; CI verifies it first. Use an image built with the migration-capable initramfs: pre-migration nightlies lack zram in the initramfs and are rejected even if correctly signed. `just iso` replaces `.build-iso/` on each run. Local builds need enough tmpfs space for the unpacked deployment.
 
 `just test-iso` allocates a disposable 40 GiB sparse disk, never a host block device. The guest checks the live session, migrates via D-Bus, checks the same boot ID and setup session, then powers down for a separate boot without the ISO. Logs go to `build/iso-logs/`. This runs the plain disk path. `just test-iso-encrypted` repeats installation and standalone boot with a test passphrase and then a disposable `swtpm` TPM 2.0. It checks LUKS unlock and the recovery key without printing either. The guest drives installation through D-Bus; it does not click through the wizard, create an account or exercise Secure Boot. The legacy `build-iso` and `boot-iso` recipes use a different installer and are not release tests.
 
@@ -117,7 +117,7 @@ Compare the resulting PPMs with the actual ISO: the compositor, desktop wallpape
 | `COSMIC_FILESYSTEM` | `btrfs` | Root filesystem for the bootable image (`btrfs` / `xfs` / `ext4`). |
 | `COSMIC_IMAGE_REGISTRY` | `ghcr.io/razorfinos-org` | GHCR namespace; each variant is its own package under it, matching the `org.opencontainers.image.ref.name` annotation so `bootc upgrade` resolves the same ref post-install. |
 | `COSMIC_VARIANT` | `cosmic` | Variant used by the variant-less dev recipes (`just bootc`, `just generate-bootable-image`); gaming applies via `COSMIC_GAMING`. |
-| `COSMIC_IMAGE_TAG` | `nightly` | Image tag, used as-is on every variant's package (CI uses `nightly`, `nightly.YYYYMMDD`, `pr-N`, `stable`). |
+| `COSMIC_IMAGE_TAG` | `nightly` | Image tag, used as-is on every variant's package. Main builds stage candidates and sign their digests before promotion; PRs do not push images. |
 | `COSMIC_BOOTABLE_IMAGE` | `build/bootable.raw` | Path of the sparse raw disk image. |
 | `COSMIC_BOOTABLE_SIZE` | `30G` | Size of the sparse fallocate. |
 | `COSMIC_INSTALL_TARGET` | `build/install-target.raw` | Sparse target disk attached as `/dev/vdb` to `boot-iso` so cosmonaut-installer has somewhere to install onto. |
@@ -287,7 +287,9 @@ docs/images/                     README screenshots
 
 ## CI & releases
 
-`build.yml` requires four builds for code PRs and tests the local Mesa ISO without registry write access. Only confirmed documentation-only PRs can skip image builds. Main builds run on push, weekly or on demand. They stage each variant at `ghcr.io/razorfinos-org/<image>:sha-<commit>-<run-id>`, sign by digest and attest provenance. Use `python3 scripts/channel.py verify cosmic nightly` with `skopeo`, `cosign` and authenticated `gh` to verify a published image.
+`build.yml` requires validation and four image builds for code PRs. `Build OK` allows only confirmed documentation-only PRs to skip image builds. Two jobs each build Mesa and NVIDIA with the same kernel, then boot each ISO as USB and optical media, migrate it in QEMU, and boot the resulting disk. Standard Mesa also exercises passphrase and TPM unlock. These are virtio guests; booting NVIDIA media tests the non-NVIDIA fallback, not an actual NVIDIA card. Reproduce with `just test-pr-images` and `COSMIC_GAMING=true just test-pr-images` (needs `jq` and the VM prerequisites above; replaces `.build-iso/`).
+
+Main builds run on push, weekly or on demand. They stage each variant at `ghcr.io/razorfinos-org/<image>:sha-<commit>-<run-id>`, sign by digest and attest provenance. Use `python3 scripts/channel.py verify cosmic nightly` with `skopeo`, `cosign` and authenticated `gh` to verify a published image.
 
 `iso.yml` builds standard and gaming media from the corresponding verified NVIDIA manifests. It compares each ISO receipt with its input digest and update tag, runs the VM tests, then uploads the ISO, receipt, checksum list and Sigstore bundle as workflow artifacts. Signing the checksum list is **not** UEFI Secure Boot signing.
 
@@ -295,7 +297,9 @@ docs/images/                     README screenshots
 
 `just track-gaming` refreshes both kernels and derives Gamescope gitlinks and Meson wraps from one tag. `just track-nvidia VERSION SHA256` updates the driver fields together and checks the download. `just validate` checks pin consistency and resolves the resulting graphs; it is not a substitute for building both NVIDIA kernel module sets.
 
-The BST cache is shared across runs via `actions/cache`, keyed on `runner.arch` × image × `run_id` with a per-image fallback prefix.
+PR and ISO builders read public Bluefin and freedesktop-sdk artifact and source caches on port 11001, including for junctions. They receive no CAS credentials or remote execution access. Five parallel PR jobs check the app, session, installer/bootc and two kernel groups for misses. `scripts/pr_cache.py` transfers selected BST artifacts through a network-isolated Unix-socket CAS, not the whole runner cache. The one-day GitHub artifacts are untrusted: import them **only within the same PR run**, never in a privileged workflow. Re-run all jobs if they expire. No PR job saves a shared cache or publishes to GHCR.
+
+Only trusted main image builds can use authenticated Bluefin remote execution and cache writes on port 11002. They can also reuse per-image `actions/cache` entries. A cold public cache still means local compilation; the six-hour hosted job limit applies to each job independently.
 
 ## Credits
 

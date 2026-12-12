@@ -18,6 +18,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  validate:
+    uses: ./.github/workflows/check.yml
+
   changes:
     runs-on: ubuntu-24.04
     permissions:
@@ -43,18 +46,54 @@ jobs:
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
 
-  # PRs cannot write to the registry or remote build cache. In particular a
-  # successful graph resolution never substitutes for a required image build.
-  pr:
-    needs: changes
+  # Only public mirror misses need compilation. Transfer them within this
+  # unprivileged run, never to a shared cache, registry, or release job.
+  prepare:
+    needs: [validate, changes]
     if: github.event_name == 'pull_request' && needs.changes.outputs.build == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
-        variant: [cosmic, cosmic-nvidia]
-        gaming: ['false', 'true']
+        group: [apps, session, tools, linux-fdsdk, linux-ogc]
+    env:
+      COSMIC_GAMING: ${{ matrix.group == 'linux-ogc' && 'true' || 'false' }}
+      BST_FLAGS: --no-interactive --config /src/buildstream-ci.conf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ublue-os/remove-unwanted-software@cc0becac701cf642c8f0a6613bbdaf5dc36b259e # v9
+      - uses: extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6 # v2
+      - uses: ./.github/actions/generate-bst-ci-config
+        with:
+          enable-remote-execution: 'false'
+          enable-push: 'false'
+      - name: Build cold dependencies and export to a disposable local CAS
+        run: python3 -u scripts/pr_cache.py export ${{ matrix.group }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: pr-${{ startsWith(matrix.group, 'linux-') && 'kernel' || 'shared' }}-${{ matrix.group }}
+          path: build/pr-cache/${{ matrix.group }}.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+
+  # Mesa and NVIDIA share almost the entire graph, including the kernel.
+  # Use one local cache per kernel family and actually build both targets.
+  pr:
+    needs: [changes, prepare]
+    if: github.event_name == 'pull_request' && needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {gaming: 'false', kernel: linux-fdsdk}
+          - {gaming: 'true', kernel: linux-ogc}
     env:
       COSMIC_GAMING: ${{ matrix.gaming }}
       BST_FLAGS: --no-interactive --config /src/buildstream-ci.conf
@@ -68,28 +107,37 @@ jobs:
         with:
           enable-remote-execution: 'false'
           enable-push: 'false'
-      - run: just bst build oci/${{ matrix.variant }}/image.bst
-      - name: Test a local installation without registry credentials
-        if: matrix.variant == 'cosmic' && matrix.gaming == 'false'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: pr-shared-*
+          merge-multiple: true
+          path: build/pr-cache
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: pr-kernel-${{ matrix.kernel }}
+          path: build/pr-cache
+      - name: Import same-run dependencies and build both image variants
+        run: |
+          python3 -u scripts/pr_cache.py import apps session tools ${{ matrix.kernel }}
+          just bst build oci/cosmic/image.bst oci/cosmic-nvidia/image.bst iso/tools.bst
+          df -h .
+      - name: Boot and migrate both images without registry credentials
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends acl ovmf qemu-system-x86 skopeo
+          sudo apt-get install -y --no-install-recommends acl ovmf qemu-system-x86 swtpm
           sudo setfacl -m "u:$USER:rw" /dev/kvm
-          # Use the host-backed import path; the unpacked seed exceeds runner tmpfs.
-          just bst artifact checkout --deps none --directory /src/build/pr-oci oci/cosmic/image.bst
-          just iso oci:build/pr-oci ghcr.io/razorfinos-org/cosmic:nightly
-          just test-iso
+          just test-pr-images
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:
-          name: pr-logs-${{ matrix.variant }}-${{ matrix.gaming }}
+          name: pr-logs-${{ matrix.kernel }}
           path: |
-            build/iso-logs/
+            build/iso-logs*/
             ~/.cache/buildstream/logs/
           retention-days: 7
 
   stage:
-    needs: changes
+    needs: [validate, changes]
     if: github.ref == 'refs/heads/main' && github.repository == 'RazorfinOS-org/cosmic-build-meta' && needs.changes.outputs.build == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
@@ -190,8 +238,6 @@ jobs:
     uses: ./.github/workflows/iso.yml
     with:
       candidate: true
-    secrets:
-      CASD_CLIENT_KEY: ${{ secrets.CASD_CLIENT_KEY }}
 
   publish:
     needs: media
@@ -205,11 +251,13 @@ jobs:
   build-ok:
     name: Build OK
     if: always()
-    needs: [changes, pr, stage, media, publish]
+    needs: [validate, changes, prepare, pr, stage, media, publish]
     runs-on: ubuntu-24.04
     steps:
       - name: Only a confirmed documentation-only PR can skip the builds
         env:
+          VALIDATE: ${{ needs.validate.result }}
+          PREPARE: ${{ needs.prepare.result }}
           FILTER: ${{ needs.changes.result }}
           BUILD: ${{ needs.changes.outputs.build }}
           PR: ${{ needs.pr.result }}
@@ -218,9 +266,10 @@ jobs:
           PUBLISH: ${{ needs.publish.result }}
         run: |
           set -eu
+          test "$VALIDATE" = success
           test "$FILTER" = success
           if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
-            [[ $BUILD == false && $PR == skipped || $BUILD == true && $PR == success ]]
+            [[ $BUILD == false && $PREPARE == skipped && $PR == skipped || $BUILD == true && $PREPARE == success && $PR == success ]]
           else
             [[ $BUILD == true && $STAGE == success && $MEDIA == success && $PUBLISH == success ]]
           fi

@@ -9,9 +9,6 @@ on:
         default: nightly
         options: [nightly, testing, stable]
   workflow_call:
-    secrets:
-      CASD_CLIENT_KEY:
-        required: false
     inputs:
       candidate:
         description: Test the signed candidates of this build before moving nightly
@@ -57,7 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends acl skopeo ovmf qemu-system-x86
+          sudo apt-get install -y --no-install-recommends acl skopeo ovmf qemu-system-x86 swtpm
           sudo setfacl -m "u:$USER:rw" /dev/kvm
           if [[ $CANDIDATE == true ]]; then
             digest=$(python3 scripts/channel.py verify "$IMAGE" "sha-$GITHUB_SHA-$GITHUB_RUN_ID" --sha "$GITHUB_SHA")
@@ -67,9 +64,6 @@ jobs:
           fi
           echo "DIGEST=$digest" >> "$GITHUB_ENV"
       - uses: ./.github/actions/generate-bst-ci-config
-        env:
-          CASD_CLIENT_CERT: ${{ vars.CASD_CLIENT_CERT }}
-          CASD_CLIENT_KEY: ${{ secrets.CASD_CLIENT_KEY }}
         with:
           enable-remote-execution: 'false'
           enable-push: 'false'
@@ -80,11 +74,10 @@ jobs:
           just iso "docker://$repo@$DIGEST" "$repo:$CHANNEL"
           jq -e --arg ref "$repo:$CHANNEL" --arg digest "$DIGEST" \
             '.image_reference == $ref and .manifest_digest == $digest' .build-iso/cosmic-live.json
-      - name: Remove cache credentials before booting the guest
-        if: always()
-        run: rm -f client.key client.crt
       - name: Boot USB and optical, migrate without reboot, boot without media
         run: just test-iso
+      - name: Exercise passphrase and TPM unlock on the signed candidates
+        run: just test-iso-encrypted
       - name: Sign the tested ISO and manifest receipt
         run: |
           set -euo pipefail

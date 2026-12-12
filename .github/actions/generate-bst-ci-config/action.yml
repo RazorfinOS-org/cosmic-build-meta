@@ -4,7 +4,7 @@ description: Write BuildStream CI config for remote builds and local artifact co
 # Writes buildstream-ci.conf + client.crt/client.key into the workspace
 # root (= /src in the bst container); consume with
 # BST_FLAGS: --config /src/buildstream-ci.conf. Without CASD credentials
-# it writes a valid local-only config.
+# use the public read-only mirrors, including for junctions.
 
 inputs:
   enable-remote-execution:
@@ -13,7 +13,7 @@ inputs:
   enable-push:
     description: Publish built artifacts and fetched sources during the BuildStream build.
     required: false
-    default: 'true'
+    default: 'false'
 
 runs:
   using: composite
@@ -27,15 +27,25 @@ runs:
         set -euo pipefail
         WORKSPACE_ROOT="${GITHUB_WORKSPACE:-$PWD}"
 
+        if [[ ${GITHUB_EVENT_NAME:-} == pull_request* ]] &&
+           [[ -n ${CASD_CLIENT_KEY:-} || -n ${CASD_CLIENT_CERT:-} || ${ENABLE_PUSH:-false} != false || ${ENABLE_REMOTE_EXECUTION:-false} != false ]]; then
+          echo '::error::pull requests must use anonymous read-only caches'
+          exit 1
+        fi
+
         if [[ "${ENABLE_REMOTE_EXECUTION:-false}" == "true" ]] &&
            { [[ -z "${CASD_CLIENT_CERT:-}" ]] || [[ -z "${CASD_CLIENT_KEY:-}" ]]; }; then
           echo "::error::remote execution was requested but CASD client credentials are missing"
           exit 1
         fi
 
-        printf '%s\n' "${CASD_CLIENT_CERT:-}" > "$WORKSPACE_ROOT/client.crt"
-        printf '%s\n' "${CASD_CLIENT_KEY:-}" > "$WORKSPACE_ROOT/client.key"
-        chmod 0600 "$WORKSPACE_ROOT/client.crt" "$WORKSPACE_ROOT/client.key"
+        # Never create credential files for an anonymous build.
+        if [[ -n "${CASD_CLIENT_CERT:-}" && -n "${CASD_CLIENT_KEY:-}" ]]; then
+          (umask 077
+           set -o noclobber
+           printf '%s\n' "$CASD_CLIENT_CERT" > "$WORKSPACE_ROOT/client.crt"
+           printf '%s\n' "$CASD_CLIENT_KEY" > "$WORKSPACE_ROOT/client.key")
+        fi
 
         # Every remote service entry shares one endpoint tuning and mTLS
         # identity; the stanzas expand inside the unquoted heredocs below.
@@ -55,16 +65,20 @@ runs:
         )
 
         if [[ "${ENABLE_REMOTE_EXECUTION:-false}" == "true" ]]; then
+          BUILDERS=2
           MAX_JOBS=8
         else
-          MAX_JOBS=1
+          # One large link at a time on a 16 GiB runner. Give the kernel
+          # all four CPUs rather than making it run make -j1.
+          BUILDERS=1
+          MAX_JOBS=4
         fi
 
-        cat > "$WORKSPACE_ROOT/buildstream-ci.conf" <<'BSTCONF'
+        cat > "$WORKSPACE_ROOT/buildstream-ci.conf" <<BSTCONF
         scheduler:
-          on-error: continue
-          fetchers: 32
-          builders: 2
+          on-error: quit
+          fetchers: 16
+          builders: ${BUILDERS}
           network-retries: 3
 
         logging:
@@ -80,13 +94,20 @@ runs:
           max-jobs: ${MAX_JOBS}
         BSTCONFBUILD
 
-        if [[ -n "${CASD_CLIENT_CERT:-}" ]] && [[ -n "${CASD_CLIENT_KEY:-}" ]]; then
-          PUSH_FLAG="true"
-          [[ "${ENABLE_PUSH:-true}" == "false" ]] && PUSH_FLAG="false"
-          cat >> "$WORKSPACE_ROOT/buildstream-ci.conf" <<BSTCONFCACHE
+        PORT=11001
+        PUSH_FLAG=false
+        if [[ -n "${CASD_CLIENT_CERT:-}" && -n "${CASD_CLIENT_KEY:-}" ]]; then
+          PORT=11002
+          [[ ${ENABLE_PUSH:-false} == true ]] && PUSH_FLAG=true
+        else
+          CLIENT_AUTH=''
+        fi
+        cat >> "$WORKSPACE_ROOT/buildstream-ci.conf" <<BSTCONFCACHE
+        # Don't append duplicate project or junction remotes to these lists.
         artifacts:
+          override-project-caches: true
           servers:
-          - url: https://cache.projectbluefin.io:11002
+          - url: https://cache.projectbluefin.io:${PORT}
             push: ${PUSH_FLAG}
         ${CONNECTION_CONFIG}
         ${CLIENT_AUTH}
@@ -95,8 +116,9 @@ runs:
         ${CONNECTION_CONFIG}
 
         source-caches:
+          override-project-caches: true
           servers:
-          - url: https://cache.projectbluefin.io:11002
+          - url: https://cache.projectbluefin.io:${PORT}
             push: ${PUSH_FLAG}
         ${CONNECTION_CONFIG}
         ${CLIENT_AUTH}
@@ -104,12 +126,14 @@ runs:
             push: false
         ${CONNECTION_CONFIG}
         BSTCONFCACHE
-        fi
 
         cat >> "$WORKSPACE_ROOT/buildstream-ci.conf" <<'BSTCONFCACHEBLOCK'
 
         cache:
           cache-buildtrees: never
+          # Leave room outside the CAS for the OCI checkout, composefs tree,
+          # partition images and sparse install disk (used sequentially).
+          reserved-disk-space: 40G
         BSTCONFCACHEBLOCK
 
         if [[ "${ENABLE_REMOTE_EXECUTION:-false}" == "true" ]]; then
@@ -134,7 +158,7 @@ runs:
         ${CLIENT_AUTH}
           action-cache-service:
             url: https://cache.projectbluefin.io:11002
-            push: true
+            push: ${PUSH_FLAG}
         ${CONNECTION_CONFIG}
         ${CLIENT_AUTH}
         BSTCONFREMOTE
