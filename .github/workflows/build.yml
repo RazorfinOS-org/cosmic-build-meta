@@ -1,294 +1,224 @@
-name: Build & Publish OCI image
+name: Build COSMIC images
 
 on:
   schedule:
-    # Weekly Monday 08:00 UTC. Cold builds are multi-hour (BST + Rust);
-    # daily isn't realistic until the artifact cache is consistently warm.
     - cron: '0 8 * * 1'
   push:
     branches: [main]
-    tags: ['v*']
-    paths-ignore:
-      - '*.md'
-      - '**/*.md'
-      - 'docs/**'
-      - 'LICENSE*'
-  # No paths-ignore on pull_request: the changes job skips docs-only PRs
-  # at job level so the build-ok required check still reports.
-  # `labeled` so adding the `build` label starts a run without a push.
+    paths-ignore: ['*.md', 'docs/**', 'LICENSE*']
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
 
 permissions:
-  contents: read        # checkout
-  packages: write       # GHCR push for image + BST artifact cache
-  id-token: write       # OIDC for keyless cosign signing
-  attestations: write   # Sigstore build-provenance attestations
+  contents: read
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  IMAGE_REGISTRY_BASE: ghcr.io/razorfinos-org
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
-    name: Detect build-relevant changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    permissions:
+      pull-requests: read
     outputs:
       build: ${{ steps.filter.outputs.build }}
     steps:
-      - name: Filter changed files
-        id: filter
+      - id: filter
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          COUNT: ${{ github.event.pull_request.changed_files }}
         run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "build=true" >> "$GITHUB_OUTPUT"
-            exit 0
+          set -euo pipefail
+          build=true
+          if [[ -n $PR && $COUNT -gt 0 && $COUNT -lt 3000 ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --slurp > files.json
+            if jq -e --argjson count "$COUNT" '
+                flatten | length == $count and all(.[];
+                (.status != "renamed" and (.filename | test("(^docs/|^LICENSE[^/]*$|^[^/]+\\.md$)"))))' files.json; then
+              build=false
+            fi
           fi
-          FILES=$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" \
-            --paginate --jq '.[].filename')
-          if printf '%s\n' "$FILES" | grep -vE '\.md$|^docs/|^LICENSE' | grep -q .; then
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "build=false" >> "$GITHUB_OUTPUT"
-          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
 
-  build_and_push:
-    name: Build & Push ${{ matrix.image }}
+  # PRs cannot write to the registry or remote build cache. In particular a
+  # successful graph resolution never substitutes for a required image build.
+  pr:
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.build == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
-    needs: changes
-    env:
-      # One GHCR package per variant; tags are plain (:nightly, :pr-N).
-      IMAGE_REGISTRY: ghcr.io/razorfinos-org/${{ matrix.image }}
-
     strategy:
       fail-fast: false
       matrix:
-        # Four image variants ship from this repo: the open-source GPU
-        # variant (cosmic), the NVIDIA proprietary one (cosmic-nvidia),
-        # and the gaming flavour of each. The gaming axis is a BST
-        # project option (`-o gaming true` via COSMIC_GAMING) on the
-        # same element paths: it adds gaming/deps.bst to the stack and
-        # swaps the kernel for the OGC build (core-deps/linux-ogc.bst).
-        # `image` is the effective identity used for tags, cache keys,
-        # and log artifacts.
-        include:
-          - variant: cosmic
-            gaming: "false"
-            image: cosmic
-          - variant: cosmic-nvidia
-            gaming: "false"
-            image: cosmic-nvidia
-          - variant: cosmic
-            gaming: "true"
-            image: cosmic-gaming
-          - variant: cosmic-nvidia
-            gaming: "true"
-            image: cosmic-nvidia-gaming
-
-    # Skip image rebuild on most PRs to save runner minutes; only run on:
-    #   - non-PR events (push/cron/workflow_dispatch)
-    #   - auto-track PRs (verifies upstream-source bumps build cleanly)
-    #   - PRs explicitly labelled `build` (manual opt-in)
-    if: >-
-      needs.changes.outputs.build == 'true' &&
-      (github.event_name != 'pull_request' ||
-       startsWith(github.head_ref, 'auto/track-') ||
-       contains(github.event.pull_request.labels.*.name, 'build'))
-
+        variant: [cosmic, cosmic-nvidia]
+        gaming: ['false', 'true']
+    env:
+      COSMIC_GAMING: ${{ matrix.gaming }}
+      BST_FLAGS: --no-interactive --config /src/buildstream-ci.conf
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Free disk space on runner
-        # ubuntu-24.04 ships ~14 GB free; BST cache + podman storage
-        # easily blow past that on cold builds. Frees ~30 GB by removing
-        # Android SDK, .NET, GHC, Haskell tools, etc.
-        uses: ublue-os/remove-unwanted-software@v9
-
-      - name: Install just
-        uses: extractions/setup-just@v2
-
-      - name: Determine push eligibility
-        id: eligibility
-        # PRs from forks have a read-only GITHUB_TOKEN -- push to GHCR
-        # would fail. Build still runs (validates the change), push and
-        # cache-write are skipped.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ublue-os/remove-unwanted-software@cc0becac701cf642c8f0a6613bbdaf5dc36b259e # v9
+      - uses: extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6 # v2
+      - uses: ./.github/actions/generate-bst-ci-config
+        with:
+          enable-remote-execution: 'false'
+          enable-push: 'false'
+      - run: just bst build oci/${{ matrix.variant }}/image.bst
+      - name: Test a local installation without registry credentials
+        if: matrix.variant == 'cosmic' && matrix.gaming == 'false'
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ] && \
-             [ "${{ github.event.pull_request.head.repo.full_name }}" != "${{ github.repository }}" ]; then
-            echo "can_push=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::PR from fork; image push and cache-write disabled (read-only token)"
-          else
-            echo "can_push=true" >> "$GITHUB_OUTPUT"
-          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends acl ovmf qemu-system-x86
+          sudo setfacl -m "u:$USER:rw" /dev/kvm
+          just iso
+          just test-iso
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure()
+        with:
+          name: pr-logs-${{ matrix.variant }}-${{ matrix.gaming }}
+          path: |
+            build/iso-logs/
+            ~/.cache/buildstream/logs/
+          retention-days: 7
 
-      - name: Determine image tags
-        id: tags
-        # Each variant is its own GHCR package, so tags are plain: PR
-        # builds get :pr-N; tag-push events get :{ref} plus :stable;
-        # everything else gets :nightly + :nightly.YYYYMMDD.
-        run: |
-          DATE=$(date -u +%Y%m%d)
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "primary_tag=pr-${{ github.event.pull_request.number }}" >> "$GITHUB_OUTPUT"
-            echo "additional_tags=" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.ref_type }}" = "tag" ]; then
-            REF="${GITHUB_REF#refs/tags/}"
-            echo "primary_tag=${REF}" >> "$GITHUB_OUTPUT"
-            echo "additional_tags=stable" >> "$GITHUB_OUTPUT"
-          else
-            echo "primary_tag=nightly" >> "$GITHUB_OUTPUT"
-            echo "additional_tags=nightly.${DATE}" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Generate BuildStream CI config
-        # Fork PRs / missing credentials degrade to a local-only config;
-        # anonymous pulls still work via project.conf.
+  stage:
+    needs: changes
+    if: github.ref == 'refs/heads/main' && github.repository == 'RazorfinOS-org/cosmic-build-meta' && needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {variant: cosmic, gaming: 'false', image: cosmic}
+          - {variant: cosmic-nvidia, gaming: 'false', image: cosmic-nvidia}
+          - {variant: cosmic, gaming: 'true', image: cosmic-gaming}
+          - {variant: cosmic-nvidia, gaming: 'true', image: cosmic-nvidia-gaming}
+    env:
+      IMAGE: ${{ matrix.image }}
+      IMAGE_REGISTRY: ghcr.io/razorfinos-org/${{ matrix.image }}
+      COSMIC_GAMING: ${{ matrix.gaming }}
+      COSMIC_IMAGE_TAG: sha-${{ github.sha }}-${{ github.run_id }}
+      BST_FLAGS: --no-interactive --config /src/buildstream-ci.conf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ublue-os/remove-unwanted-software@cc0becac701cf642c8f0a6613bbdaf5dc36b259e # v9
+      - uses: extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6 # v2
+      - uses: ./.github/actions/generate-bst-ci-config
         env:
           CASD_CLIENT_CERT: ${{ vars.CASD_CLIENT_CERT }}
           CASD_CLIENT_KEY: ${{ secrets.CASD_CLIENT_KEY }}
-        uses: ./.github/actions/generate-bst-ci-config
         with:
-          enable-remote-execution: ${{ steps.eligibility.outputs.can_push == 'true' && vars.CASD_CLIENT_CERT != '' }}
-          enable-push: ${{ steps.eligibility.outputs.can_push }}
-
-      - name: Restore BuildStream local cache
-        # Transitional fallback while the remote cache warms; drop once
-        # hit rates hold. Per-image key so the matrix jobs don't fight
-        # over the same cache; the gaming jobs fall back to their
-        # non-gaming sibling's cache, then to any arch cache. Cap is
-        # 10 GB per repo on github-hosted.
-        uses: actions/cache@v4
+          enable-remote-execution: ${{ vars.CASD_CLIENT_CERT != '' }}
+          enable-push: 'true'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/buildstream
           key: bst-cache-${{ runner.arch }}-${{ matrix.image }}-${{ github.run_id }}
           restore-keys: |
             bst-cache-${{ runner.arch }}-${{ matrix.image }}-
             bst-cache-${{ runner.arch }}-${{ matrix.variant }}-
-            bst-cache-${{ runner.arch }}-
-
-      - name: Build OCI image (${{ matrix.image }})
-        # `just build-variant <v>` = `bst build oci/<v>/image.bst` then
-        # `just load-image-variant <v>` (podman build --squash-all to
-        # flatten layers for bootc 1.15 compatibility). COSMIC_IMAGE_TAG
-        # gets the full image-prefixed tag so the local podman tag
-        # matches what we push to GHCR. COSMIC_GAMING routes into
-        # `bst -o gaming <bool>` via the Justfile.
+      - name: Build image
         env:
-          COSMIC_IMAGE_TAG: ${{ steps.tags.outputs.primary_tag }}
-          COSMIC_GAMING: ${{ matrix.gaming }}
-          BST_FLAGS: '--no-interactive --on-error=continue --config /src/buildstream-ci.conf'
-          RE_EXPECTED: ${{ steps.eligibility.outputs.can_push == 'true' && vars.CASD_CLIENT_CERT != '' }}
+          REMOTE: ${{ vars.CASD_CLIENT_CERT != '' }}
         run: |
-          set -o pipefail
-          just build-variant ${{ matrix.variant }} 2>&1 | tee /tmp/bst-console.log
-          # A green cache hit is not proof BuildStream loaded the remote
-          # executor; fail closed if the startup banner is missing.
-          if [ "$RE_EXPECTED" = "true" ]; then
-            grep -q "Remote Execution Configuration" /tmp/bst-console.log \
-              || { echo "::error::remote execution requested but not engaged"; exit 1; }
-          fi
-
-      - name: Remove CASD client credentials
-        if: always()
+          set -euo pipefail
+          just build-variant ${{ matrix.variant }} 2>&1 | tee /tmp/bst.log
+          if [[ $REMOTE == true ]]; then grep -q 'Remote Execution Configuration' /tmp/bst.log; fi
+      - if: always()
         run: rm -f client.key client.crt
-
-      - name: Rechunk image into content-based layers
-        # Replaces the single squashed layer so `bootc upgrade` pulls
-        # deltas; set repo variable COSMIC_SKIP_CHUNK=1 to bypass.
-        if: steps.eligibility.outputs.can_push == 'true' && vars.COSMIC_SKIP_CHUNK != '1'
-        env:
-          COSMIC_IMAGE_TAG: ${{ steps.tags.outputs.primary_tag }}
-          COSMIC_GAMING: ${{ matrix.gaming }}
+      - name: Restore ownership and validate the final chunked image
         run: |
           sudo apt-get install -y -q --no-install-recommends attr
           just chunk-variant ${{ matrix.variant }}
-
-      - name: Log in to GHCR
-        if: steps.eligibility.outputs.can_push == 'true'
-        uses: redhat-actions/podman-login@v1
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Push image to GHCR
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Stage and sign by digest, never by channel
         id: push
-        if: steps.eligibility.outputs.can_push == 'true'
         env:
-          PRIMARY_TAG: ${{ steps.tags.outputs.primary_tag }}
-          ADDITIONAL_TAGS: ${{ steps.tags.outputs.additional_tags }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # zstd layers: smaller pulls, and required groundwork for
-          # chunked-layer publishing later. --digestfile captures the
-          # pushed manifest digest (dakota's formula); podman inspect
-          # .Digest on a locally built image is unreliable.
-          sudo podman push --compression-format=zstd \
-            --digestfile /tmp/push-digest.txt "${IMAGE_REGISTRY}:${PRIMARY_TAG}"
-          for tag in ${ADDITIONAL_TAGS}; do
-            sudo podman tag "${IMAGE_REGISTRY}:${PRIMARY_TAG}" "${IMAGE_REGISTRY}:${tag}"
-            sudo podman push --compression-format=zstd "${IMAGE_REGISTRY}:${tag}"
-          done
-          DIGEST=$(cat /tmp/push-digest.txt)
-          echo "$DIGEST" | grep -qE '^sha256:[0-9a-f]{64}$' \
-            || { echo "::error::invalid pushed digest: $DIGEST"; exit 1; }
-          {
-            echo "pushed=true"
-            echo "digest=${DIGEST}"
-            echo "image_ref=${IMAGE_REGISTRY}@${DIGEST}"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Install cosign
-        if: steps.push.outputs.pushed == 'true'
-        uses: sigstore/cosign-installer@v3
-
-      - name: Sign image (keyless via Sigstore OIDC)
-        if: steps.push.outputs.pushed == 'true'
-        # No private key needed. Sigstore Fulcio CA issues a short-lived
-        # cert tied to this workflow's GitHub OIDC identity. Verify with:
-        #   cosign verify ghcr.io/razorfinos-org/cosmic:nightly \
-        #     --certificate-identity-regexp \
-        #       'https://github.com/razorfinos-org/cosmic-build-meta/.github/workflows/build.yml@.+' \
-        #     --certificate-oidc-issuer https://token.actions.githubusercontent.com
-        run: cosign sign --yes "${{ steps.push.outputs.image_ref }}"
-
-      - name: Generate build provenance attestation
-        if: steps.push.outputs.pushed == 'true'
-        # SLSA build-provenance v1; verifiable via `cosign verify-attestation`
-        # or `gh attestation verify`. Stored as a sibling artifact to the image.
-        uses: actions/attest-build-provenance@v2
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          sudo podman push --authfile "$HOME/.docker/config.json" --compression-format=zstd \
+            --digestfile /tmp/manifest.digest "$IMAGE_REGISTRY:$COSMIC_IMAGE_TAG"
+          digest=$(< /tmp/manifest.digest)
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+          cosign sign --yes "$IMAGE_REGISTRY@$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          jq -n --arg sha "$GITHUB_SHA" --arg image "$IMAGE" --arg digest "$digest" \
+            '{sha:$sha,image:$image,digest:$digest}' > "$IMAGE.json"
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-name: ${{ env.IMAGE_REGISTRY }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
-
-      - name: Upload BST logs (on failure)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: digest-${{ matrix.image }}
+          path: ${{ matrix.image }}.json
+          if-no-files-found: error
+          overwrite: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
-        uses: actions/upload-artifact@v4
         with:
           name: build-logs-${{ matrix.image }}
           path: ~/.cache/buildstream/logs/
           retention-days: 7
 
+  media:
+    needs: stage
+    permissions:
+      contents: read
+      packages: read
+      attestations: read
+      id-token: write
+      actions: read
+    uses: ./.github/workflows/iso.yml
+    with:
+      candidate: true
+    secrets:
+      CASD_CLIENT_KEY: ${{ secrets.CASD_CLIENT_KEY }}
+
+  publish:
+    needs: media
+    permissions:
+      contents: read
+      packages: write
+      attestations: read
+      actions: read
+    uses: ./.github/workflows/promote.yml
+
   build-ok:
-    # Single stable-named aggregator for branch protection; skipped
-    # matrix jobs count as pass.
     name: Build OK
     if: always()
-    needs: [changes, build_and_push]
+    needs: [changes, pr, stage, media, publish]
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
     steps:
-      - name: Check results
+      - name: Only a confirmed documentation-only PR can skip the builds
+        env:
+          FILTER: ${{ needs.changes.result }}
+          BUILD: ${{ needs.changes.outputs.build }}
+          PR: ${{ needs.pr.result }}
+          STAGE: ${{ needs.stage.result }}
+          MEDIA: ${{ needs.media.result }}
+          PUBLISH: ${{ needs.publish.result }}
         run: |
-          [ "${{ needs.changes.result }}" = "success" ] || exit 1
-          r="${{ needs.build_and_push.result }}"
-          [ "$r" = "success" ] || [ "$r" = "skipped" ] || exit 1
+          set -eu
+          test "$FILTER" = success
+          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+            [[ $BUILD == false && $PR == skipped || $BUILD == true && $PR == success ]]
+          else
+            [[ $BUILD == true && $STAGE == success && $MEDIA == success && $PUBLISH == success ]]
+          fi

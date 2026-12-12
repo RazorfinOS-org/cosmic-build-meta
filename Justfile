@@ -283,6 +283,12 @@ test-iso path=".build-iso/cosmic-live.iso":
 check-installer:
     just bst build iso/installer.bst
 
+# Module fragments inherit root, kernelver and multiarch from run-module.sh.
+[group('dev')]
+lint-shell:
+    shellcheck -S warning -s bash -e SC2154 files/initramfs/modules/*/module.sh
+    shellcheck -S warning files/chunkah/*.sh files/epoch/*.sh files/live-iso/initrd/sprout files/initramfs/*.sh files/oci/greetd/cosmic-* files/oci/homebrew/brew-preinstall files/oci/debug/cosmic-debug-dump
+
 # Offline regression suite plus every production build graph.
 [group('dev')]
 validate:

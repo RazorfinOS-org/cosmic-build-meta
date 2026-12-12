@@ -46,7 +46,14 @@ fail=0 checked=0
 for entry in "${setuid_paths[@]}"; do
     IFS=: read -r f want group <<< "$entry"
     p="$root/$f"
-    [ -e "$p" ] || continue
+    if [ ! -e "$p" ]; then
+        # nvidia-modprobe is variant-specific, unlike the system bus helper.
+        if [ "$f" = usr/libexec/dbus-daemon-launch-helper ]; then
+            echo "setuid check: missing $f" >&2
+            fail=1
+        fi
+        continue
+    fi
     checked=$((checked + 1))
     read -r mode uid gid <<< "$(stat -c '%a %u %g' "$p")"
     if [ "$mode" = "$want" ] && [ "$uid" = 0 ] && [ "$gid" = "$(group_id "$group")" ]; then
