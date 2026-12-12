@@ -34,17 +34,17 @@ jobs:
     timeout-minutes: 30
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       with:
         # PAT so pushed branches/PRs trigger build.yml (GITHUB_TOKEN
         # events don't); falls back to GITHUB_TOKEN when unset.
         token: ${{ secrets.GH_TRACK_TOKEN || secrets.GITHUB_TOKEN }}
 
     - name: Install just
-      uses: extractions/setup-just@v2
+      uses: extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6 # v2
 
     - name: Restore BuildStream cache
-      uses: actions/cache@v4
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: ~/.cache/buildstream
         key: bst-cache-${{ runner.arch }}-${{ github.run_id }}
@@ -72,8 +72,11 @@ jobs:
     - name: Track all COSMIC element sources
       run: BST_FLAGS="--no-interactive" just track-all
 
-    - name: Track gaming stack + OGC kernel sources
+    - name: Track both kernels and the Gamescope dependency set
       run: BST_FLAGS="--no-interactive" just track-gaming
+
+    - name: Validate updated pins and production graphs
+      run: BST_FLAGS="--no-interactive" just validate
 
     - name: Detect epoch regressions
       run: |
@@ -135,15 +138,15 @@ jobs:
     timeout-minutes: 15
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       with:
         token: ${{ secrets.GH_TRACK_TOKEN || secrets.GITHUB_TOKEN }}
 
     - name: Install just
-      uses: extractions/setup-just@v2
+      uses: extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6 # v2
 
     - name: Restore BuildStream cache
-      uses: actions/cache@v4
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: ~/.cache/buildstream
         key: bst-cache-${{ runner.arch }}-${{ github.run_id }}
@@ -152,6 +155,13 @@ jobs:
 
     - name: Track junction sources
       run: BST_FLAGS="--no-interactive" just track-junctions
+
+    - name: Validate all graphs and fetch Gamescope with the new SDK
+      env:
+        BST_FLAGS: --no-interactive
+      run: |
+        just validate
+        python3 scripts/update_sources.py gamescope --check
 
     - name: Check for changes
       id: check
@@ -191,10 +201,10 @@ jobs:
     timeout-minutes: 5
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
     - name: Install just
-      uses: extractions/setup-just@v2
+      uses: extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6 # v2
 
     - name: Check for cosmic-epoch components without an element
       run: just epoch-drift

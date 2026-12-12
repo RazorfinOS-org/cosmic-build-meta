@@ -80,6 +80,7 @@ ovmf_vars := env_var_or_default("COSMIC_OVMF_VARS", "/usr/share/edk2/ovmf/OVMF_V
 #        just bst show core-deps/just.bst
 #        BST_FLAGS="--no-interactive" just bst build core/deps.bst
 [group('dev')]
+[positional-arguments]
 bst *args:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -134,7 +135,7 @@ bst *args:
             git config --global filter.lfs.smudge "git-lfs smudge --skip -- %f" 2>/dev/null; \
             git config --global filter.lfs.required false 2>/dev/null; \
             ulimit -n 1048576 || true; \
-            bst --colors {{bst_opts}} "$@"' -- ${BST_FLAGS:-} {{args}}
+            bst --colors {{bst_opts}} "$@"' -- ${BST_FLAGS:-} "$@"
 
 # ── Build ────────────────────────────────────────────────────────────
 
@@ -870,15 +871,17 @@ track-all:
 epoch-drift:
     files/epoch/check-drift.sh
 
-# Track the OGC kernel (follows v7.3.*-ogc* tags). Kernel only, not the
-# gaming stack: gamescope's vendored git_module pins break under blind
-# tracking when the fork moves submodule remotes (dakota tracks an
-# explicit element list for the same reason). Gaming app bumps are
-# manual url+ref edits.
+# Keep both kernel series aligned and derive submodule and wrap pins from the OGC release.
 [group('track')]
 track-gaming:
-    COSMIC_GAMING=true just bst source track core-deps/linux-ogc.bst
-    python3 scripts/check_platform.py --sync-ogc
+    python3 scripts/update_sources.py kernels
+    python3 scripts/update_sources.py gamescope
+
+# Update the complete driver pin and require BuildStream to fetch the matching bundle.
+[group('track')]
+[positional-arguments]
+track-nvidia version checksum:
+    python3 scripts/update_sources.py nvidia "$1" "$2"
 
 # ── Inspection ───────────────────────────────────────────────────────
 

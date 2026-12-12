@@ -28,4 +28,4 @@ jobs:
       - name: Check platform invariants, tests, ISO and all four image graphs
         run: just validate
       - name: Fetch pinned Gamescope sources even with warm artifact caches
-        run: COSMIC_GAMING=true just bst source fetch --deps none gaming/gamescope.bst
+        run: python3 scripts/update_sources.py gamescope --check
