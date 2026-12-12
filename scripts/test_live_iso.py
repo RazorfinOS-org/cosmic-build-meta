@@ -293,6 +293,32 @@ class MkcpioTests(unittest.TestCase):
         for name, _, uid, gid, mtime, _ in entries:
             self.assertEqual((uid, gid, mtime), (0, 0, 0), name)
 
+    def test_initrd_listing_handles_padding_and_rejects_truncation(self) -> None:
+        data = self.archive()
+        self.assertEqual(list(build.initrd_paths(io.BytesIO(data))),
+                         [entry[0].encode() for entry in parse_cpio(data)])
+        for bad in (data[:105], data[:112], data[:94] + b'ffffffff' + data[102:]):
+            with self.assertRaises(build.BuildFailed):
+                list(build.initrd_paths(io.BytesIO(bad)))
+
+    def test_live_initrd_requires_zram_before_mounting_root(self) -> None:
+        initrd = self.src.parent / 'initramfs.img'
+        config = self.src.parent / 'config'
+        config.write_text('CONFIG_ZRAM=y\n')
+        build.check_live_initrd(initrd)
+        if sys.version_info < (3, 14):
+            return  # zstd is available inside iso/tools.bst, not on all hosts
+        from compression import zstd
+        config.write_text('CONFIG_ZRAM=m\n')
+        microcode = self.archive()
+        initrd.write_bytes(microcode + zstd.compress(self.archive()))
+        with self.assertRaisesRegex(build.BuildFailed, 'lacks zram'):
+            build.check_live_initrd(initrd)
+        (self.src / 'usr/lib/zram.ko.zst').touch()
+        for prefix in (b'', microcode):
+            initrd.write_bytes(prefix + zstd.compress(self.archive()))
+            build.check_live_initrd(initrd)
+
     def test_modes_are_normalised(self) -> None:
         by_name = {e[0]: e for e in parse_cpio(self.archive())}
         self.assertEqual(by_name["usr"][1], stat.S_IFDIR | 0o755)

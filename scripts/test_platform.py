@@ -1,4 +1,5 @@
 """Regression checks for the platform pins and the disposable QEMU harness."""
+import json
 import sys
 import tempfile
 import unittest
@@ -46,6 +47,35 @@ class Media(unittest.TestCase):
             with patch('builtins.print'):
                 self.assertEqual(live_iso.main(['', '']), 0)
             self.assertEqual(run.call_args_list[0].args[0], ['just', 'bst', 'build', 'iso/live.bst'])
+
+    def test_pr_checkout_uses_the_same_sandbox_without_an_extra_copy(self):
+        origin = 'ghcr.io/razorfinos-org/cosmic-nvidia-gaming:nightly'
+        with tempfile.TemporaryDirectory() as tmp, patch.object(live_iso, 'OUT', Path(tmp)), \
+                patch.object(live_iso, 'run') as run, patch('builtins.print'):
+            (Path(tmp) / 'cosmic-live.json').write_text('{}')
+            image = Path(tmp) / 'image'
+            image.mkdir()
+            (image / 'index.json').write_text(json.dumps({'manifests': [
+                {'annotations': {'org.opencontainers.image.ref.name': origin}}]}))
+            with patch.object(live_iso.shutil, 'rmtree'):
+                self.assertEqual(live_iso.main(['--artifact', 'cosmic-nvidia', origin]), 0)
+            self.assertEqual([c.args[0] for c in run.call_args_list], [
+                ['just', 'bst', 'build', 'oci/cosmic-nvidia/image.bst', 'iso/tools.bst'],
+                ['just', 'bst', 'artifact', 'checkout', '--deps', 'none', '--directory',
+                 '/src/.build-iso/image', 'oci/cosmic-nvidia/image.bst'],
+                live_iso.sandbox_command(origin),
+            ])
+
+    def test_wrong_gaming_axis_fails_before_iso_assembly(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(live_iso, 'OUT', Path(tmp)), \
+                patch.object(live_iso, 'run') as run:
+            image = Path(tmp) / 'image'
+            image.mkdir()
+            (image / 'index.json').write_text('{"manifests":[{"annotations":{'
+                '"org.opencontainers.image.ref.name":"ghcr.io/razorfinos-org/cosmic:nightly"}}]}')
+            with self.assertRaisesRegex(ValueError, 'advertises'):
+                live_iso.build_from_image('cosmic', 'ghcr.io/razorfinos-org/cosmic-gaming:nightly', artifact=True)
+            self.assertEqual(run.call_count, 2)
 
     def test_no_local_or_immutable_update_refs(self):
         for bad in ('oci:/tmp/image', 'docker://ghcr.io/org/repo:tag', 'repo@sha256:dead',

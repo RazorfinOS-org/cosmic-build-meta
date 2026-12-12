@@ -69,7 +69,7 @@ EFI_NAMES = {"x86_64": ("x64", "BOOTX64.EFI"), "aarch64": ("aa64", "BOOTAA64.EFI
 # the boot files for the ESP.
 IMAGE_PATHS = [
     "/etc", "/var", "/usr/lib/modules/*/vmlinuz",
-    "/usr/lib/modules/*/initramfs.img",
+    "/usr/lib/modules/*/initramfs.img", "/usr/lib/modules/*/config",
     "/usr/lib/bootc/install/cosmic-kargs.toml",
     "/usr/lib/systemd/boot/efi/systemd-boot*.efi*", "/usr/lib/bootc/kargs.d",
     "/usr/lib/os-release", "/usr/lib/cosmic/secure-boot",
@@ -308,6 +308,42 @@ def live_session(etc: Path, var: Path, tree: Path) -> None:
         raise BuildFailed('No wheel group for the live installer')
 
 
+def initrd_paths(stream):
+    """Read one newc archive without extracting its contents."""
+    while True:
+        header = stream.read(110)
+        if len(header) != 110 or not re.fullmatch(b'070701[0-9a-fA-F]{104}', header):
+            raise BuildFailed('Invalid newc archive in the image initramfs')
+        size, length = int(header[54:62], 16), int(header[94:102], 16)
+        if not 1 <= length <= 4096:
+            raise BuildFailed('Invalid initramfs pathname length')
+        name = stream.read(length)
+        if len(name) != length or not name.endswith(b'\0'):
+            raise BuildFailed('Invalid initramfs pathname')
+        stream.seek(-(110 + length) % 4 + size + (-size % 4), os.SEEK_CUR)
+        if name == b'TRAILER!!!\0':
+            return
+        yield name[:-1].removeprefix(b'./')
+
+
+def check_live_initrd(initrd: Path) -> None:
+    # A validly signed pre-migration image can still lack the zram module
+    # in its initrd. The copy in the root filesystem is not available yet.
+    config = initrd.with_name('config')
+    if config.is_file() and 'CONFIG_ZRAM=y' in config.read_text().splitlines():
+        return
+    from compression import zstd  # Python 3.14 in the pinned ISO tools sandbox
+    with initrd.open('rb') as raw:
+        # initramfs.bst prepends an optional uncompressed microcode archive.
+        if raw.peek(6).startswith(b'070701'):
+            list(initrd_paths(raw))
+            raw.seek(-raw.tell() % 512, os.SEEK_CUR)
+        with zstd.ZstdFile(raw) as archive:
+            if any(re.search(rb'/zram\.ko(?:\.(?:gz|xz|zst))?$', name) for name in initrd_paths(archive)):
+                return
+    raise BuildFailed('The image initramfs lacks zram; rebuild the OCI image with live migration support')
+
+
 # -- the build -----------------------------------------------------------
 
 def build(image: Path, out: Path, reference: str) -> None:
@@ -348,6 +384,9 @@ def build(image: Path, out: Path, reference: str) -> None:
     listing = run([*cfs, "oci", "images", "--json"], stdout=subprocess.PIPE, text=True).stdout
     manifest = json.loads(listing)["images"][0]["manifest_digest"]
     print(f"image id: {image_id}")
+    # Only the scratch layout made by fix-layout.py. Extraction reads from
+    # composefs; don't retain a second OCI while packing the seed and ESP.
+    shutil.rmtree(image)
 
     step("files taken from the image")
     dump = work / "dump"
@@ -367,6 +406,7 @@ def build(image: Path, out: Path, reference: str) -> None:
         raise BuildFailed(f"expected one kernel in the image, found {len(kernels)}")
     kernel = kernels[0]
     vmlinuz, initrd = kernel / "vmlinuz", kernel / "initramfs.img"
+    check_live_initrd(initrd)
 
     step("deployment state")
     deploy = root / "state/deploy" / image_id

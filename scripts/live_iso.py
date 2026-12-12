@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the live ISO into .build-iso/ (the `just iso` recipe).
 
-usage: live_iso.py [IMAGE ORIGIN]
+usage: live_iso.py [IMAGE ORIGIN | --artifact VARIANT ORIGIN]
 
 Without arguments the ISO comes from oci/cosmic/image.bst, entirely inside
 BuildStream (iso/live.bst). That is the form for local work.
@@ -9,11 +9,14 @@ BuildStream (iso/live.bst). That is the form for local work.
 With IMAGE and ORIGIN it comes from an exported or published image. IMAGE is
 anything skopeo reads; ORIGIN is the reference the installed system updates
 from. BuildStream then only supplies the tools (iso/tools.bst) as a sandbox,
-and files/live-iso/build.py runs inside it.
+and files/live-iso/build.py runs inside it. In CI, --artifact checks out a
+local BST image straight into that sandbox's input instead of making a second
+8–10 GiB copy through skopeo.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import shutil
 import subprocess
@@ -64,13 +67,23 @@ def build_from_buildstream() -> None:
          "--directory", "/src/.build-iso"])
 
 
-def build_from_image(image: str, origin: str) -> None:
+def build_from_image(image: str, origin: str, *, artifact: bool = False) -> None:
     for name in ("work", "out"):
         (OUT / name).mkdir(parents=True)
-    # --preserve-digests: the installed system records the manifest digest,
-    # and it has to be the one the registry serves.
-    run(["skopeo", "copy", "--preserve-digests", image, f"oci:{OUT / 'image'}:{origin}"])
-    run(["just", "bst", "build", "iso/tools.bst"])
+    if artifact:
+        element = f"oci/{image}/image.bst"
+        run(["just", "bst", "build", element, "iso/tools.bst"])
+        run(["just", "bst", "artifact", "checkout", "--deps", "none",
+             "--directory", "/src/.build-iso/image", element])
+        index = json.loads((OUT / 'image/index.json').read_text())
+        refs = [m.get('annotations', {}).get('org.opencontainers.image.ref.name')
+                for m in index['manifests']]
+        if refs != [origin]:
+            raise ValueError(f'{element} advertises {refs}, expected {origin}')
+    else:
+        # Only registry builds promise byte-for-byte digest preservation.
+        run(["skopeo", "copy", "--preserve-digests", image, f"oci:{OUT / 'image'}:{origin}"])
+        run(["just", "bst", "build", "iso/tools.bst"])
     run(sandbox_command(origin))
     for produced in (OUT / "out").iterdir():
         shutil.move(produced, OUT / produced.name)
@@ -80,22 +93,28 @@ def build_from_image(image: str, origin: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--artifact", action="store_true", help="use a local BST variant as IMAGE")
     parser.add_argument("image", nargs="?", default="")
     parser.add_argument("origin", nargs="?", default="")
     args = parser.parse_args(argv)
+    if args.artifact and args.image not in ('cosmic', 'cosmic-nvidia'):
+        parser.error('expected cosmic or cosmic-nvidia for --artifact')
     if bool(args.image) != bool(args.origin):
         parser.error('supply IMAGE and ORIGIN together, or neither')
-    if args.image:
+    if args.origin:
         problem = origin_problem(args.origin)
         if problem:
             print(f"usage: just iso IMAGE ORIGIN. {problem}", file=sys.stderr)
             return 1
     shutil.rmtree(OUT, ignore_errors=True)
     try:
-        if args.image:
-            build_from_image(args.image, args.origin)
+        if args.origin:
+            build_from_image(args.image, args.origin, artifact=args.artifact)
         else:
             build_from_buildstream()
+    except ValueError as error:
+        print(f'live ISO build failed: {error}', file=sys.stderr)
+        return 1
     except subprocess.CalledProcessError as error:
         print(f"live ISO build failed: {error.cmd[0]} exited with {error.returncode}", file=sys.stderr)
         return 1
