@@ -386,6 +386,12 @@ def build(image: Path, out: Path, reference: str) -> None:
                for line in (etc / name).read_text().splitlines()):
             raise BuildFailed(f'Live account or ID 900 already in {name}')
     live_session(etc, var, installer_tree)
+    # The seed tree, including /etc, is discarded before building the ESP.
+    defaults = etc / 'bootc/install/00-defaults.toml'
+    variant = []
+    if defaults.is_file():
+        with defaults.open('rb') as config:
+            variant = tomllib.load(config)['install'].get('kargs', [])
 
     step("seed filesystem")
     set_times(root, epoch)
@@ -445,6 +451,9 @@ def build(image: Path, out: Path, reference: str) -> None:
     args = kernel_arguments(bootc / "kargs.d", machine)
     with (bootc / "install/cosmic-kargs.toml").open('rb') as config:
         args.extend(tomllib.load(config)['install']['kargs'])
+    # Unified NVIDIA media must keep the firmware framebuffer available
+    # for basic graphics and for computers without an NVIDIA GPU.
+    args.extend(arg for arg in variant if not arg.startswith('initcall_blacklist='))
     entry = (release.get("NAME", "COSMIC"), release.get("VERSION_ID", "0"), bootdir, image_id, args)
     (esp / "loader/entries/cosmic-live.conf").write_text(loader_entry(*entry))
     (esp / "loader/entries/cosmic-live-basic-graphics.conf").write_text(

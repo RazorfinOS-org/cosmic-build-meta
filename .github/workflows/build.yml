@@ -73,9 +73,11 @@ jobs:
         if: matrix.variant == 'cosmic' && matrix.gaming == 'false'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends acl ovmf qemu-system-x86
+          sudo apt-get install -y --no-install-recommends acl ovmf qemu-system-x86 skopeo
           sudo setfacl -m "u:$USER:rw" /dev/kvm
-          just iso
+          # Use the host-backed import path; the unpacked seed exceeds runner tmpfs.
+          just bst artifact checkout --deps none --directory /src/build/pr-oci oci/cosmic/image.bst
+          just iso oci:build/pr-oci ghcr.io/razorfinos-org/cosmic:nightly
           just test-iso
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()

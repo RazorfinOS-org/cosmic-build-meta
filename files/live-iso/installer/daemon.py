@@ -28,6 +28,7 @@ import subprocess
 import sys
 import threading
 import time
+import tomllib
 import traceback
 
 import dbus
@@ -156,6 +157,23 @@ def os_release():
             if sep:
                 out[k] = v.strip('"')
     return out
+
+
+def installed_arguments(cmdline, variant, switched, encrypted):
+    """Keep bootc's digest mandatory and never persist live-only boot flags."""
+    digest, = (a.removeprefix('composefs.digest=?') for a in cmdline
+               if a.startswith('composefs.digest=?'))
+    ignore = ('initrd=', 'systemd.mask=', 'root=', 'rootfstype=', 'rootflags=',
+              'composefs.digest=', 'BOOT_IMAGE=', 'systemd.debug_shell=', 'rd.systemd.debug_shell=')
+    live = {'cosmic.live', 'ro', 'rw', 'nomodeset', 'systemd.firstboot=no',
+            'systemd.debug_shell', 'rd.systemd.debug_shell'}
+    args = ['rw'] + [a for a in cmdline if not a.startswith(ignore) and a not in live and a not in variant]
+    if not switched:
+        args.extend(variant)
+    if encrypted:
+        args.append(UNLOCK_WAITS)
+    args.append(f'composefs.digest={digest}')
+    return args
 
 
 def has_tpm2():
@@ -361,7 +379,7 @@ def end_users(disk):
     return ended
 
 
-def release_disk(disk):
+def release_disk(disk, identity):
     """Take the disk out of use and make the kernel forget its partitions.
 
     A disk that was in use before carries more than filesystems: the
@@ -397,6 +415,9 @@ def release_disk(disk):
     # and a new partition that starts where an old one did would be taken
     # for a physical volume or a RAID member again.
     for path in disks.partitions(now) + [disk]:
+        # Unmounting or deactivating volumes can take time. A hot-plugged
+        # device can inherit the same kernel name during that interval.
+        disks.choose(installable_disks(), *identity)
         run('wipefs', '--all', '--quiet', path)
     run('udevadm', 'settle')
     left = run('lsblk', '-ln', '-o', 'PATH', disk).split()[1:]
@@ -699,7 +720,7 @@ class Installer(dbus.service.Object):
         # Re-check the disk sequence, serial, model and size in the worker,
         # immediately before releasing filesystems and erasing signatures.
         disks.choose(installable_disks(), *self._target_identity)
-        release_disk(disk)
+        release_disk(disk, self._target_identity)
         quiet('systemctl', 'stop', 'flatpak-preinstall.service')
         with open(f'{WORK}/repart.d/10-esp.conf', 'w') as f:
             f.write('[Partition]\nType=esp\nFormat=vfat\nSizeMinBytes=2G\n'
@@ -766,9 +787,15 @@ class Installer(dbus.service.Object):
                 os.unlink(passfile)
         self._passphrase = ''
 
-    def _move(self, esp, root, target, want_sb):
+    def _migrate_devices(self, target):
         self._progress('Moving this session to your disk', 0.15)
         before = fs_devices()
+        if len(before) != 2 or '/dev/zram0' not in before:
+            raise RuntimeError('The live filesystem changed during preparation.')
+        name, identity = self._target_identity
+        with open(f'/sys/class/block/{name}/diskseq') as seq:
+            if seq.read().strip() != identity.partition('|')[0]:
+                raise RuntimeError('Target disk changed during preparation.')
         run('btrfs', 'device', 'add', '-f', target, LIVE_FS)
         # Start setup even if the client was closed during preparation.
         # A display-manager failure must not interrupt device removal.
@@ -808,6 +835,10 @@ class Installer(dbus.service.Object):
             except OSError:
                 pass
 
+        return seed
+
+    def _move(self, esp, root, target, want_sb):
+        seed = self._migrate_devices(target)
         self._progress('Protecting system files', 0.78)
         os.makedirs(f'{WORK}/fs', exist_ok=True)
         run('mount', target, f'{WORK}/fs')
@@ -841,25 +872,12 @@ class Installer(dbus.service.Object):
         self._progress('Setting up startup', 0.92)
         with open('/proc/cmdline') as f:
             cmdline = f.read().split()
-        digest = next(a for a in cmdline if a.startswith('composefs.digest='))
-        digest = digest.split('=', 1)[1].lstrip('?')
-        kargs = [a for a in cmdline
-                 if not a.startswith(('initrd=', 'systemd.mask=', 'root=',
-                                      'rootfstype=', 'rootflags=',
-                                      'composefs.digest=', 'BOOT_IMAGE='))
-                 # nomodeset comes from the live basic graphics entry. The
-                 # installed system starts with its GPU driver.
-                 and a not in ('cosmic.live', 'ro', 'rw', 'nomodeset')]
-        kargs.insert(0, 'rw')
-        if target != root:
-            # A question at startup must be able to wait for its answer.
-            # systemd gives the root device 90 seconds and then drops to
-            # emergency mode, from which the right passphrase no longer
-            # boots. That is too short to type a recovery key, which is
-            # what a disk that normally unlocks by itself asks for after a
-            # firmware update.
-            kargs.append(UNLOCK_WAITS)
-        kargs.append(f'composefs.digest={digest}')
+        try:
+            with open('/etc/bootc/install/00-defaults.toml', 'rb') as config:
+                variant = tomllib.load(config)['install'].get('kargs', [])
+        except FileNotFoundError:
+            variant = []
+        kargs = installed_arguments(cmdline, variant, switched, target != root)
         os.makedirs(f'{WORK}/esp', exist_ok=True)
         run('mount', esp, f'{WORK}/esp')
         try:
