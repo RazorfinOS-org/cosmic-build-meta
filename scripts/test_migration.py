@@ -22,7 +22,10 @@ def load_daemon():
                'strength': Mock()}
     spec = importlib.util.spec_from_file_location('installer_daemon', INSTALLER / 'daemon.py')
     module = importlib.util.module_from_spec(spec)
-    with patch.dict(sys.modules, modules), patch.object(sys, 'path', [str(INSTALLER), *sys.path]):
+    # The installer directory is a BuildStream local source. Bytecode here
+    # would change the ISO cache key between build and checkout.
+    with patch.dict(sys.modules, modules), patch.object(sys, 'dont_write_bytecode', True), \
+            patch.object(sys, 'path', [str(INSTALLER), *sys.path]):
         spec.loader.exec_module(module)
     return module
 
