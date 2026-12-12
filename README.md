@@ -70,6 +70,26 @@ just test-iso-encrypted         # passphrase + TPM 2.0 (also needs swtpm)
 
 `just test-iso` allocates a disposable 40 GiB sparse disk, never a host block device. The guest checks the live session, migrates via D-Bus, checks the same boot ID and setup session, then powers down for a separate boot without the ISO. Logs go to `build/iso-logs/`. This runs the plain disk path. `just test-iso-encrypted` repeats installation and standalone boot with a test passphrase and then a disposable `swtpm` TPM 2.0. It checks LUKS unlock and the recovery key without printing either. The guest drives installation through D-Bus; it does not click through the wizard, create an account or exercise Secure Boot. The legacy `build-iso` and `boot-iso` recipes use a different installer and are not release tests.
 
+### Reviewing the installer UI
+
+The wizard uses the same centered title, content column and bottom actions as COSMIC Initial Setup. Choose a disk, then select **Next**. Refreshing clears the selection. **Review** never writes to disk; only **Erase disk and install** starts the transaction. Tab and Shift+Tab move focus, Enter activates a button and Escape goes back before installation.
+
+To review the libcosmic views without a VM, check out the pinned workspace to a fresh directory. This requires a host Rust toolchain and the workspace's native build dependencies. The tests use an offscreen renderer, synthetic disks and an empty QR placeholder, never the system service. They exercise both themes, a custom accent, high contrast, compact windows and fractional scaling. Set `LC_MESSAGES=es_ES.UTF-8` to check Spanish.
+
+```sh
+just bst source checkout --deps none --directory /src/build/installer-preview iso/client.bst
+(
+  export COSMIC_INSTALL_SNAPSHOTS="$PWD/build/installer-views"
+  cd build/installer-preview/iso-client
+  cargo test --frozen -p cosmonaut-installer --bin cosmic-install \
+    --features libcosmic/a11y,libcosmic/dbus-config,libcosmic/multi-window
+)
+```
+
+Compare the resulting PPMs with the actual ISO: the compositor, desktop wallpaper, active monitor scale, real QR, and second-session handoff need a live test. Never publish captures containing a passphrase, a recovery key, or its QR code.
+
+**Screen reader limitation:** In the live VM, Orca starts but the pinned `iced_winit` backend exposes only the installer frame to AT-SPI. Enabling `libcosmic/a11y` and testing Tab navigation do not establish screen reader support. Before relying on Orca, verify that it announces the selected disk, encryption method, and erase action, and that it does not read passphrases or the recovery key aloud automatically.
+
 ### Debugging the running VM / Live ISO
 
 - `build/console.log` (developer VM) and `build/iso-console-<variant>.log` (legacy ISO) capture serial output. The new ISO uses guest-only test credentials and logs to `build/iso-logs/`.

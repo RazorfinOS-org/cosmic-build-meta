@@ -2,6 +2,7 @@
 kind: manual
 build-depends:
 - core-deps/sandbox-tools.bst
+- core/cosmic-icons.bst
 - freedesktop-sdk.bst:components/findutils.bst
 - freedesktop-sdk.bst:components/grep.bst
 - freedesktop-sdk.bst:components/libqrencode.bst
@@ -22,6 +23,9 @@ config:
     # The junction installs libraries in its multiarch directory, not our libdir.
     install -Dm644 /usr/lib/*/libqrencode.so.4 "$app/libqrencode.so"
     install -Dm644 -t "$var/usrlocal/share/applications" data/dev.cosmonaut.Installer.desktop
+    # Match the Wayland application ID in both the live and first user sessions.
+    install -Dm644 %{datadir}/icons/Cosmic/scalable/apps/system-software-install.svg \
+      "$var/usrlocal/share/icons/hicolor/scalable/apps/dev.cosmonaut.Installer.svg"
     install -Dm644 -t "$etc/profile.d" data/cosmic-live.sh
     install -Dm644 -t "$etc/xdg/autostart" data/dev.cosmonaut.Installer.desktop
     install -Dm644 -t "$var/home/live/.local/share/applications" data/dev.cosmonaut.Installer.desktop

@@ -44,6 +44,8 @@ END = f"{PREFIX} end"
 
 # systemd-debug-generator turns these credentials into units and drop-ins.
 LIVE_CHECKS = """ExecStartPre=/usr/bin/pgrep -u live -x cosmic-install
+ExecStartPre=/usr/bin/pgrep -u live -x cosmic-bg
+ExecStartPre=/usr/bin/test -s /var/usrlocal/share/icons/hicolor/scalable/apps/dev.cosmonaut.Installer.svg
 ExecStartPre=/usr/bin/systemctl is-active --quiet cosmic-installer.service"""
 # The test does not create an account. The installed disk should resume OEM
 # setup after removing the installer and live account, not boot live again.
@@ -54,6 +56,7 @@ ExecStartPre=/usr/bin/test ! -e /etc/greetd/live.toml
 ExecStartPre=/usr/bin/test ! -e /etc/greetd/setup.toml
 ExecStartPre=/usr/bin/test ! -e /etc/systemd/system/cosmic-setup.service
 ExecStartPre=/usr/bin/test ! -e /var/usrlocal/share/applications/dev.cosmonaut.Installer.desktop
+ExecStartPre=/usr/bin/test ! -e /var/usrlocal/share/icons/hicolor/scalable/apps/dev.cosmonaut.Installer.svg
 ExecStartPre=/bin/sh -ec '! getent passwd live && ! grep -qw cosmic.live /proc/cmdline'"""
 CHECK_UNIT = f"""[Unit]
 Description=Report the boot result on the serial port

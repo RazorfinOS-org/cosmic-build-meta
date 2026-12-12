@@ -54,9 +54,9 @@ impl Apps {
             .call(
                 "Notify",
                 &(
-                    "Install COSMIC",
+                    super::tr("Install COSMIC"),
                     0u32,
-                    "system-software-install",
+                    "dev.cosmonaut.Installer",
                     "COSMIC",
                     self.description(),
                     Vec::<String>::new(),
