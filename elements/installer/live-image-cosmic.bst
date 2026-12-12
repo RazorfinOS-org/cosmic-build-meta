@@ -105,9 +105,6 @@ config:
     #     already-connected connector (smithay PR #1923, not yet picked
     #     up by cosmic-comp's pinned rev), and the kernel's default
     #     preferred mode is 640x480.
-    #   - systemd.debug_shell=ttyS1 -- always-on emergency root shell on
-    #     serial1 (UNIX socket via boot-iso-headless). Reachable even
-    #     when greetd is failing -- run `journalctl -u greetd` etc.
     #   - %{extra-kargs} -- variant-specific (NVIDIA blacklists nouveau
     #     + simpledrm and sets nvidia-drm.modeset=1; cosmic empty).
     - |
@@ -116,7 +113,7 @@ config:
       version  %{entry-version}
       linux    /%{efi-subdir}/vmlinuz
       initrd   /%{efi-subdir}/initramfs.img
-      options  systemd.volatile=overlay rw root=PARTLABEL=root-x86-64 console=ttyS0,115200n8 console=tty0 systemd.show_status=true video=Virtual-1:1680x1050 systemd.debug_shell=ttyS1 %{extra-kargs}
+      options  systemd.volatile=overlay rw root=PARTLABEL=root-x86-64 console=ttyS0,115200n8 console=tty0 systemd.show_status=true video=Virtual-1:1680x1050 %{extra-kargs}
       EOF
 
     # systemd-repart 256+ has --el-torito for hybrid GPT+ISO9660 output;

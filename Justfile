@@ -264,7 +264,34 @@ prep-install-source-from-image variant="cosmic" image_ref="":
     sudo podman rmi "$image_id" >/dev/null 2>&1 || true
     echo "==> install-source staged from $ref at $outdir ($(du -sh "$outdir" | cut -f1))"
 
-# Build the Live ISO via BST (kind: script element wrapping
+# Build the migrating live ISO from a local OCI graph or a skopeo source + update tag.
+[group('image')]
+[positional-arguments]
+iso image="" origin="":
+    python3 scripts/live_iso.py "$1" "$2"
+
+# Boot the seed without network, then migrate it to a disposable QEMU disk and boot that disk.
+[group('image')]
+[positional-arguments]
+test-iso path=".build-iso/cosmic-live.iso":
+    python3 scripts/iso_smoke_boot.py "$1" --media usb --log build/iso-logs/live.log
+    python3 scripts/iso_smoke_boot.py "$1" --media cd --log build/iso-logs/optical.log
+    python3 scripts/iso_install_test.py "$1" --log build/iso-logs/install.log
+
+# Compile the Rust client using the locked sources staged by BuildStream.
+[group('dev')]
+check-installer:
+    just bst build iso/installer.bst
+
+# Offline regression suite plus every production build graph.
+[group('dev')]
+validate:
+    python3 -m unittest discover -s scripts -p 'test_*.py'
+    python3 scripts/check_platform.py
+    just bst show --deps all --format '%{name}' iso/live.bst oci/cosmic-nvidia/image.bst > /dev/null
+    COSMIC_GAMING=true just bst show --deps all --format '%{name}' oci/cosmic/image.bst oci/cosmic-nvidia/image.bst > /dev/null
+
+# Legacy: Build the Live ISO via BST (kind: script element wrapping
 # systemd-repart --offline) and checkout the .iso artifact into
 # build/iso/ via reflink. Variant defaults to "cosmic"; pass
 # "cosmic-nvidia" for the NVIDIA flavour.
@@ -312,9 +339,8 @@ build-iso-from-prepared-source variant="cosmic":
 # it as a hard disk to find the ESP and chainload BOOTX64.EFI. Same trick as
 # `boot-iso-headless`; same as `dd`-ing the image to a USB stick.
 #
-# Exposes systemd's debug shell (ttyS1, gated by systemd.debug_shell
-# karg in the live UKI cmdline) on a UNIX socket so you can grab a
-# root shell without the GUI:
+# The second serial socket is dormant unless a developer explicitly
+# adds systemd.debug_shell=ttyS1 in the VM's boot menu:
 #     socat - UNIX-CONNECT:build/iso-debug-shell-{{variant}}.sock
 [group('image')]
 boot-iso variant="cosmic":
@@ -375,12 +401,12 @@ boot-iso variant="cosmic":
         -monitor "unix:${MONITOR},server,nowait"
 
 # Boot the ISO with no display, ttyS0 serial tee'd to THIS terminal +
-# build/iso-console-<variant>.log, systemd debug shell on ttyS1 mapped
-# to a UNIX socket. For CI smoke-tests, automated "did the boot reach
+# build/iso-console-<variant>.log, optional ttyS1 on a UNIX socket.
+# For legacy smoke-tests, automated "did the boot reach
 # a known marker" checks, and live diagnosis from a remote/headless
 # host.
 #
-# How to use the debug shell from another terminal:
+# Only if a developer explicitly enabled a debug shell in the guest:
 #     socat - UNIX-CONNECT:build/iso-debug-shell-<variant>.sock
 # (Then `journalctl -u greetd`, `systemctl status`, etc.)
 #
@@ -838,7 +864,7 @@ track-all:
 epoch-drift:
     files/epoch/check-drift.sh
 
-# Track the OGC kernel (follows v7.2.*-ogc* tags). Kernel only, not the
+# Track the OGC kernel (follows v7.3.*-ogc* tags). Kernel only, not the
 # gaming stack: gamescope's vendored git_module pins break under blind
 # tracking when the fork moves submodule remotes (dakota tracks an
 # explicit element list for the same reason). Gaming app bumps are
@@ -846,6 +872,7 @@ epoch-drift:
 [group('track')]
 track-gaming:
     COSMIC_GAMING=true just bst source track core-deps/linux-ogc.bst
+    python3 scripts/check_platform.py --sync-ogc
 
 # ── Inspection ───────────────────────────────────────────────────────
 

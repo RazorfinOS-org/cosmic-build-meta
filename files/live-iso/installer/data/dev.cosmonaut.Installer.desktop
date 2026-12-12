@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install COSMIC
+Comment=Move this live system to disk and set up your account
+Exec=/var/opt/cosmic-installer/cosmic-install
+Icon=drive-harddisk-symbolic
+Terminal=false
+StartupWMClass=dev.cosmonaut.Installer
+Categories=System;

@@ -77,6 +77,9 @@ enable RTL8XXXU_UNTESTED
 module RTW89_8852AU
 module RTW89_8852CU
 module SATA_AHCI_PLATFORM
+# Optical live media needs a partition-scanned loop device, even on
+# configurations whose defconfig has no loopback block driver.
+module BLK_DEV_LOOP
 module SATA_MV
 module SATA_NV
 module SATA_PROMISE

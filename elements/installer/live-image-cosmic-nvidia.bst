@@ -61,7 +61,7 @@ config:
       version  %{entry-version}
       linux    /%{efi-subdir}/vmlinuz
       initrd   /%{efi-subdir}/initramfs.img
-      options  systemd.volatile=overlay rw root=PARTLABEL=root-x86-64 console=ttyS0,115200n8 console=tty0 systemd.show_status=true video=Virtual-1:1680x1050 systemd.debug_shell=ttyS1 %{extra-kargs}
+      options  systemd.volatile=overlay rw root=PARTLABEL=root-x86-64 console=ttyS0,115200n8 console=tty0 systemd.show_status=true video=Virtual-1:1680x1050 %{extra-kargs}
       EOF
 
     - |

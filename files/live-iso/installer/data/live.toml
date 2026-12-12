@@ -1,0 +1,14 @@
+[terminal]
+vt = 1
+
+# Do not consume the installed configuration's one-shot initial_session.
+[general]
+runfile = "/run/greetd-cosmic-live.run"
+
+[initial_session]
+command = "/usr/bin/start-cosmic"
+user = "live"
+
+[default_session]
+command = "/usr/bin/start-cosmic"
+user = "live"
