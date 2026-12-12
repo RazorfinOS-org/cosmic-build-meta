@@ -12,7 +12,7 @@ The guest reports on the serial port, through units handed to systemd as
 credentials (the image is not changed, and its kernel command line has no
 serial console). The boot passes when the display manager has started and
 is still running ten seconds later. It fails at once when the system drops
-to emergency mode. Units that failed on the way are listed as warnings.
+to emergency mode. Only Flathub setup may fail in this offline guest.
 
 It needs qemu-system-x86_64, KVM and the edk2 firmware files, and it does not
 log in or install anything.
@@ -207,10 +207,10 @@ def boot(image: Path, media: str, timeout: int, log: Path | None,
         elapsed = int(time.monotonic() - started)
         console = serial.read_text(errors="replace")
         for unit in failed_units(console):
-            if unit.startswith('nvidia-'):
-                result = result or f'{unit} failed on a guest without an NVIDIA GPU'
+            if unit == 'flathub-remote-add.service':
+                print(f"::warning::{image.name}: {unit} failed during offline boot")
             else:
-                print(f"::warning::{image.name}: {unit} failed during boot")
+                result = result or f'{unit} failed during boot'
         if result:
             print(console[-3000:], file=sys.stderr)
             print(f"FAIL ({media}): {result}", file=sys.stderr)
