@@ -16,6 +16,8 @@ FAILED = f'{PREFIX} FAIL'
 END = f'{PREFIX} end'
 SERIAL = 'cosmic-test-target'
 BUS = 'dev.cosmonaut.Installer1'
+# Public test fixture, used only for this guest's disposable disk.
+PASSPHRASE = 'Yarrow-93!tessera.fizz-Kelp'
 
 
 def output(*args):
@@ -72,20 +74,36 @@ def check():
     disk = test_disk(daemon.GetDisks())
     if output('lsblk', '-dno', 'SERIAL', '/dev/vdb') != SERIAL:
         raise RuntimeError('Wrong disk serial')
-    daemon.Install(disk[0], disk[1], dbus.Dictionary({'encrypt': dbus.Boolean(False)}, signature='sv'))
-    print(f'{PREFIX} started install', flush=True)
+    mode = os.environ['TEST_UNLOCK']
+    if mode not in ('plain', 'passphrase', 'tpm'):
+        raise RuntimeError('Unexpected test mode')
+    options = {'encrypt': dbus.Boolean(mode != 'plain')}
+    if mode == 'passphrase':
+        options.update(unlock=mode, passphrase=PASSPHRASE)
+    if mode == 'tpm' and daemon.GetEncryptionBlocker():
+        raise RuntimeError('No test TPM available')
+    started = time.monotonic()
+    daemon.Install(disk[0], disk[1], dbus.Dictionary(options, signature='sv'))
+    print(f'{PREFIX} started {mode} install', flush=True)
 
     def setup():
-        state, _, _, _, _, message = daemon.GetStatus()
+        state, _, _, key, _, message = daemon.GetStatus()
         if state in ('idle', 'failed'):
             raise RuntimeError(f'Installation stopped: {message}')
-        return active_user() == 'cosmic-initial-setup' and output(
-            'pgrep', '-u', 'cosmic-initial-setup', '-f', '^/usr/bin/cosmic-initial-setup')
+        if state != 'finished' and key:
+            raise RuntimeError('Recovery key disclosed before installation finished')
+        if active_user() != 'cosmic-initial-setup':
+            return False
+        if time.monotonic() - started < 7:
+            raise RuntimeError('Setup took over before the progress interval elapsed')
+        return output('pgrep', '-u', 'cosmic-initial-setup', '-f', '^/usr/bin/cosmic-initial-setup( |$)')
 
     wait_for(setup, 'greetd did not hand the seat to COSMIC Initial Setup')
-    print(f'{PREFIX} account setup active', flush=True)
-    wait_for(lambda: daemon.GetStatus()[0] not in ('preparing', 'installing'), 'Install timeout', 1800)
-    state, _, _, _, _, message = daemon.GetStatus()
+    if daemon.GetStatus()[0] not in ('installing', 'handoff'):
+        raise RuntimeError('Setup did not overlap installation')
+    print(f'{PREFIX} account setup active during migration', flush=True)
+    wait_for(lambda: daemon.GetStatus()[0] not in ('preparing', 'installing', 'handoff'), 'Install timeout', 1800)
+    state, _, _, key, _, message = daemon.GetStatus()
     if state != 'finished':
         raise RuntimeError(f'{state}: {message}')
     if not setup() or boot != Path('/proc/sys/kernel/random/boot_id').read_text():
@@ -93,8 +111,25 @@ def check():
     if not Path('/etc/cosmic-live-cleanup-pending').exists():
         raise RuntimeError('No first-boot cleanup marker')
     devices = output('btrfs', 'filesystem', 'show', '--raw', '/var')
-    if devices.count(' path ') != 1 or ' path /dev/vdb2' not in devices:
+    if devices.count(' path ') != 1:
         raise RuntimeError('The root still relies on live media or zram')
+    target = devices.split(' path ')[1].split()[0]
+    if mode == 'plain':
+        if target != '/dev/vdb2' or key or daemon.GetUnlock():
+            raise RuntimeError('Unexpected plain installation layout')
+    else:
+        if not key or daemon.GetUnlock() != mode or output('lsblk', '-dno', 'PKNAME', target) != 'vdb2':
+            raise RuntimeError('Wrong encrypted target or unlock method')
+        for secret in ([key, PASSPHRASE] if mode == 'passphrase' else [key]):
+            subprocess.run(['cryptsetup', 'open', '--test-passphrase', '--key-file=-', '/dev/vdb2'],
+                           input=secret.encode(), check=True)
+        side, pixels = daemon.RecoveryCode(byte_arrays=True)
+        if not side or len(pixels) != side * side * 3:
+            raise RuntimeError('No recovery QR image')
+    if subprocess.run(['pgrep', '-u', 'live', '-x', 'cosmic-comp']).returncode == 0:
+        raise RuntimeError('Live compositor still active')
+    if output('systemctl', 'is-active', 'cosmic-setup.service') != 'active':
+        raise RuntimeError('Missing second-VT greeter')
     if origin() != source.replace('/cosmic-nvidia', '/cosmic'):
         raise RuntimeError('Expected the non-NVIDIA registry update origin')
     print(f'{PASSED} migrated without reboot', flush=True)

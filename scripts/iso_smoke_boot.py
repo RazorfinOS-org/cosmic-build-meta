@@ -51,6 +51,9 @@ DISK_CHECKS = """ExecStartPre=/usr/bin/pgrep -u cosmic-initial-setup -f ^/usr/bi
 ExecStartPre=/usr/bin/test ! -e /etc/cosmic-live-cleanup-pending
 ExecStartPre=/usr/bin/test ! -e /var/opt/cosmic-installer
 ExecStartPre=/usr/bin/test ! -e /etc/greetd/live.toml
+ExecStartPre=/usr/bin/test ! -e /etc/greetd/setup.toml
+ExecStartPre=/usr/bin/test ! -e /etc/systemd/system/cosmic-setup.service
+ExecStartPre=/usr/bin/test ! -e /var/usrlocal/share/applications/dev.cosmonaut.Installer.desktop
 ExecStartPre=/bin/sh -ec '! getent passwd live && ! grep -qw cosmic.live /proc/cmdline'"""
 CHECK_UNIT = f"""[Unit]
 Description=Report the boot result on the serial port
@@ -160,19 +163,23 @@ def main() -> int:
         sys.exit(f"{args.iso}: not a file")
     if shutil.which("qemu-system-x86_64") is None:
         sys.exit("qemu-system-x86_64 is not installed")
-    code, variables_template = firmware()
+    return boot(args.iso, args.media, args.timeout, args.log)
 
+
+def boot(image: Path, media: str, timeout: int, log: Path | None,
+         extra: list[str] | None = None, items: dict[str, str] | None = None) -> int:
+    code, variables_template = firmware()
     with tempfile.TemporaryDirectory() as tmp:
         variables = Path(tmp) / "vars.fd"
         shutil.copyfile(variables_template, variables)
         serial = Path(tmp) / "serial.log"
         serial.touch()
-        process = subprocess.Popen(command(args.iso, args.media, code, variables, serial),
+        process = subprocess.Popen(command(image, media, code, variables, serial, extra, items),
                                    stdin=subprocess.DEVNULL)
         started = time.monotonic()
-        result = f"the desktop did not start within {args.timeout} seconds"
+        result = f"the desktop did not start within {timeout} seconds"
         try:
-            while time.monotonic() - started < args.timeout:
+            while time.monotonic() - started < timeout:
                 time.sleep(2)
                 console = serial.read_text(errors="replace")
                 if PASSED in console:
@@ -190,18 +197,18 @@ def main() -> int:
                 process.wait(timeout=20)
             except subprocess.TimeoutExpired:
                 process.kill()
-            if args.log:
-                args.log.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(serial, args.log)
+            if log:
+                log.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(serial, log)
         elapsed = int(time.monotonic() - started)
         console = serial.read_text(errors="replace")
         for unit in failed_units(console):
-            print(f"::warning::{args.iso.name}: {unit} failed during boot")
+            print(f"::warning::{image.name}: {unit} failed during boot")
         if result:
             print(console[-3000:], file=sys.stderr)
-            print(f"FAIL ({args.media}): {result}", file=sys.stderr)
+            print(f"FAIL ({media}): {result}", file=sys.stderr)
             return 1
-        print(f"PASS ({args.media}): desktop after {elapsed} seconds")
+        print(f"PASS ({media}): desktop after {elapsed} seconds")
         return 0
 
 

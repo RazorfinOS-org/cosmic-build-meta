@@ -12,8 +12,8 @@ the hand-over. When it has passed and powered the guest off, the installed
 disk is booted on its own and has to reach the display manager.
 
 Nothing clicks and nothing is typed, so no account is made: the installed
-disk starts account setup again. The disk is not encrypted, because the
-test machine has no TPM. The guest has no network, so the image's Flatpaks
+disk starts account setup again. --unlock passphrase or tpm tests LUKS on
+both boots. The guest has no network, so the image's Flatpaks
 are not installed.
 
 It needs what iso_smoke_boot.py needs, and about 16 GB in the work
@@ -27,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import iso_install_guest as guest
@@ -37,7 +38,9 @@ DISK_SIZE = 40 * 1024**3  # sparse; the install writes about 14 GB of it
 CREDENTIAL = "cosmic-install-check"
 CHECK_UNIT = f"""[Unit]
 Description=Install from the live session and report on the serial port
-Requires=greetd.service cosmic-installer.service
+# Stopping the live greeter on a successful handoff must not stop the test.
+Wants=greetd.service
+Requires=cosmic-installer.service
 After=greetd.service cosmic-installer.service
 
 [Service]
@@ -50,10 +53,12 @@ ExecStart=/usr/bin/python3 %d/{CREDENTIAL}
 """
 
 
-def credentials() -> dict[str, str]:
+def credentials(mode='plain') -> dict[str, str]:
     """The units and the script the guest's systemd is handed."""
+    if mode not in ('plain', 'passphrase', 'tpm'):
+        raise ValueError('invalid unlock mode')
     return {
-        "systemd.extra-unit.cosmic-install-check.service": CHECK_UNIT,
+        "systemd.extra-unit.cosmic-install-check.service": CHECK_UNIT + f'Environment=TEST_UNLOCK={mode}\n',
         "systemd.extra-unit.cosmic-boot-emergency.service": smoke.EMERGENCY_UNIT,
         "systemd.unit-dropin.graphical.target": "[Unit]\nWants=cosmic-install-check.service\n",
         "systemd.unit-dropin.emergency.target": "[Unit]\nWants=cosmic-boot-emergency.service\n",
@@ -90,7 +95,36 @@ def progress(console: str, seen: int) -> int:
     return len(lines)
 
 
-def install(iso: Path, disk: Path, timeout: int, log: Path | None, work: Path) -> str:
+@contextmanager
+def virtual_tpm(work: Path, mode: str):
+    """Restart only our own emulator, retaining its state between the two boots."""
+    if mode != 'tpm':
+        yield []
+        return
+    state = work / 'tpm'
+    state.mkdir(exist_ok=True)
+    socket = work / 'tpm.sock'
+    socket.unlink(missing_ok=True)
+    with subprocess.Popen(['swtpm', 'socket', '--tpm2', '--tpmstate', f'dir={state}',
+                           '--ctrl', f'type=unixio,path={socket}', '--terminate']) as emulator:
+        try:
+            for _ in range(100):
+                if emulator.poll() is not None:
+                    raise RuntimeError('swtpm failed to start')
+                if socket.is_socket():
+                    break
+                time.sleep(0.05)
+            else:
+                raise RuntimeError('Timed out waiting for swtpm')
+            yield ['-chardev', f'socket,id=chrtpm,path={socket}', '-tpmdev',
+                   'emulator,id=tpm0,chardev=chrtpm', '-device', 'tpm-crb,tpmdev=tpm0']
+        finally:
+            if emulator.poll() is None:
+                emulator.terminate()
+
+
+def install(iso: Path, disk: Path, timeout: int, log: Path | None, work: Path,
+            mode: str, extra: list[str]) -> str:
     """Run the install in the guest. Returns "" or what went wrong."""
     code, variables_template = smoke.firmware()
     variables = work / "install-vars.fd"
@@ -98,7 +132,7 @@ def install(iso: Path, disk: Path, timeout: int, log: Path | None, work: Path) -
     serial = work / "install-serial.log"
     serial.write_text("")
     command = smoke.command(iso, "usb", code, variables, serial,
-                            extra=target_arguments(disk), items=credentials())
+                            extra=target_arguments(disk) + extra, items=credentials(mode))
     process = subprocess.Popen(command, stdin=subprocess.DEVNULL)
     started = time.monotonic()
     outcome: tuple[bool, str] | None = None
@@ -145,6 +179,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("iso", type=Path)
     parser.add_argument("--timeout", type=int, default=2700)
+    parser.add_argument('--unlock', choices=('plain', 'tpm', 'passphrase'), default='plain')
     parser.add_argument("--log", type=Path, help="keep the install's serial log here; the installed disk's boot log goes beside it")
     parser.add_argument("--work", type=Path, help="where the installed disk is written (default: a temporary directory)")
     args = parser.parse_args()
@@ -158,14 +193,18 @@ def main() -> int:
         disk = work / "installed.raw"
         with disk.open("wb") as image:
             image.truncate(DISK_SIZE)
-        problem = install(args.iso, disk, args.timeout, args.log, work)
+        with virtual_tpm(work, args.unlock) as extra:
+            problem = install(args.iso, disk, args.timeout, args.log, work, args.unlock, extra)
         if problem:
             print(f"FAIL (install): {problem}", file=sys.stderr)
             return 1
-        boot = [sys.executable, str(SCRIPTS / "iso_smoke_boot.py"), str(disk), "--media", "disk"]
-        if args.log:
-            boot += ["--log", str(args.log.with_name(args.log.stem + "-installed-disk.log"))]
-        return subprocess.run(boot).returncode
+        log = args.log and args.log.with_name(args.log.stem + '-installed-disk.log')
+        items = smoke.installed_checks()
+        if args.unlock == 'passphrase':
+            # Only the disposable installed VM receives the test passphrase.
+            items['cryptsetup.passphrase'] = guest.PASSPHRASE
+        with virtual_tpm(work, args.unlock) as extra:
+            return smoke.boot(disk, 'disk', 300, log, extra, items)
 
 
 if __name__ == "__main__":

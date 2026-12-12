@@ -279,6 +279,13 @@ test-iso path=".build-iso/cosmic-live.iso":
     python3 scripts/iso_smoke_boot.py "$1" --media cd --log build/iso-logs/optical.log
     python3 scripts/iso_install_test.py "$1" --log build/iso-logs/install.log
 
+# Exercise the encrypted paths with fresh disks and isolated TPM state.
+[group('image')]
+[positional-arguments]
+test-iso-encrypted path=".build-iso/cosmic-live.iso":
+    python3 scripts/iso_install_test.py "$1" --unlock passphrase --log build/iso-logs/passphrase.log
+    python3 scripts/iso_install_test.py "$1" --unlock tpm --log build/iso-logs/tpm.log
+
 # Compile the Rust client using the locked sources staged by BuildStream.
 [group('dev')]
 check-installer:
@@ -287,6 +294,7 @@ check-installer:
 # Module fragments inherit root, kernelver and multiarch from run-module.sh.
 [group('dev')]
 lint-shell:
+    shellcheck -S warning -s sh files/live-iso/installer/data/cosmic-live.sh
     shellcheck -S warning -s bash -e SC2154 files/initramfs/modules/*/module.sh
     shellcheck -S warning files/chunkah/*.sh files/epoch/*.sh files/live-iso/initrd/sprout files/initramfs/*.sh files/oci/greetd/cosmic-* files/oci/homebrew/brew-preinstall files/oci/debug/cosmic-debug-dump
 
