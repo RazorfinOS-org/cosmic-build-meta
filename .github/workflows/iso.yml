@@ -4,16 +4,32 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: Signed image channel to install and track for updates
+        description: Signed channel to test without updating public downloads
         type: choice
         default: nightly
         options: [nightly, testing, stable]
   workflow_call:
     inputs:
       candidate:
-        description: Test the signed candidates of this build before moving nightly
+        description: Consume the current publish run's signed receipts before moving nightly
         type: boolean
         default: false
+      channel:
+        type: string
+        default: nightly
+      upload:
+        description: Rotate the daily R2 downloads after testing a published channel
+        type: boolean
+        default: false
+    secrets:
+      CASD_CLIENT_KEY:
+        required: true
+      R2_ACCESS_KEY:
+        required: false
+      R2_SECRET_KEY:
+        required: false
+      R2_ENDPOINT:
+        required: false
 
 permissions:
   contents: read
@@ -25,8 +41,8 @@ permissions:
 jobs:
   live:
     if: github.ref == 'refs/heads/main' && github.repository == 'RazorfinOS-org/cosmic-build-meta'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 240
+    runs-on: ${{ vars.COSMIC_BUILD_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -39,67 +55,78 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: ublue-os/remove-unwanted-software@cc0becac701cf642c8f0a6613bbdaf5dc36b259e # v9
-      - uses: extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6 # v2
+      - uses: ./.github/actions/setup-runner
+        with:
+          pool: ${{ vars.COSMIC_BUILD_RUNNER }}
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: inputs.candidate
         with:
           name: digest-${{ matrix.image }}
           path: receipts
-      - name: Resolve the signed manifest once and verify build provenance
+      - name: Prepare the VM runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/pr_test.py prepare
+      - name: Verify the exact image signature and main provenance
         env:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE: ${{ inputs.candidate }}
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends acl skopeo ovmf qemu-system-x86 swtpm
-          sudo setfacl -m "u:$USER:rw" /dev/kvm
           if [[ $CANDIDATE == true ]]; then
-            digest=$(python3 scripts/channel.py verify "$IMAGE" "sha-$GITHUB_SHA-$GITHUB_RUN_ID" --sha "$GITHUB_SHA")
-            test "$digest" = "$(jq -er .digest "receipts/$IMAGE.json")"
+            test "$CHANNEL" = nightly
+            digest=$(jq -er --arg image "$IMAGE" --arg sha "$GITHUB_SHA" \
+              'select(.image == $image and .sha == $sha) | .digest' "receipts/$IMAGE.json")
+            python3 scripts/channel.py verify "$IMAGE" "$digest" --sha "$GITHUB_SHA" --candidate
           else
             digest=$(python3 scripts/channel.py verify "$IMAGE" "$CHANNEL")
           fi
           echo "DIGEST=$digest" >> "$GITHUB_ENV"
       - uses: ./.github/actions/generate-bst-ci-config
+        env:
+          CASD_CLIENT_CERT: ${{ vars.CASD_CLIENT_CERT }}
+          CASD_CLIENT_KEY: ${{ secrets.CASD_CLIENT_KEY }}
         with:
           enable-remote-execution: 'false'
           enable-push: 'false'
-      - name: Assemble hybrid media; verify the embedded digest and update origin
+      - name: Assemble pinned media and test both boot paths and all unlock modes
+        id: media
+        run: |
+          python3 scripts/pr_test.py build-iso --image "ghcr.io/razorfinos-org/$IMAGE" \
+            --tag "$CHANNEL" --digest "$DIGEST" --name "${IMAGE/-nvidia/}-$CHANNEL-x86_64.iso" \
+            --encrypted --logs "$RUNNER_TEMP/iso-logs" --out "$RUNNER_TEMP/iso"
+      - if: always()
+        run: rm -f client.key client.crt "$RUNNER_TEMP/registry-auth.json"
+      - name: Sign the tested checksum and rotate only requested public downloads
+        id: upload
+        env:
+          ISO: ${{ steps.media.outputs.iso }}
+          UPLOAD: ${{ inputs.upload && !inputs.candidate }}
+          R2_ACCESS_KEY: ${{ secrets.R2_ACCESS_KEY }}
+          R2_SECRET_KEY: ${{ secrets.R2_SECRET_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          ISO_PUBLIC_URL: ${{ vars.ISO_PUBLIC_URL }}
         run: |
           set -euo pipefail
-          repo="ghcr.io/razorfinos-org/$IMAGE"
-          just iso "docker://$repo@$DIGEST" "$repo:$CHANNEL"
-          jq -e --arg ref "$repo:$CHANNEL" --arg digest "$DIGEST" \
-            '.image_reference == $ref and .manifest_digest == $digest' .build-iso/cosmic-live.json
-      - name: Boot USB and optical, migrate without reboot, boot without media
-        run: just test-iso
-      - name: Exercise passphrase and TPM unlock on the signed candidates
-        run: just test-iso-encrypted
-      - name: Sign the tested ISO and manifest receipt
-        run: |
-          set -euo pipefail
-          mkdir dist
-          base="${IMAGE/-nvidia/}-$CHANNEL-x86_64"
-          mv .build-iso/cosmic-live.iso "dist/$base.iso"
-          mv .build-iso/cosmic-live.json "dist/$base.json"
-          cd dist
-          sha256sum "$base.iso" "$base.json" > "$base.sha256"
-          cosign sign-blob --yes --bundle "$base.sigstore.json" "$base.sha256"
+          args=()
+          if [[ $UPLOAD != true ]]; then args+=(--skip-upload); fi
+          python3 scripts/pr_test.py upload-iso --iso "$ISO" --rotate "${args[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: steps.upload.outputs.storage == 'actions'
         with:
           name: live-${{ matrix.image }}-${{ env.CHANNEL }}
-          path: dist/
+          path: ${{ runner.temp }}/iso/
           if-no-files-found: error
           overwrite: true
           compression-level: 0
-          retention-days: 14
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: boot-logs-${{ matrix.image }}
-          path: build/iso-logs/
+          path: ${{ runner.temp }}/iso-logs/
           if-no-files-found: ignore
+          overwrite: true
           retention-days: 7

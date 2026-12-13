@@ -15,7 +15,8 @@ import sys
 IMAGES = ('cosmic', 'cosmic-nvidia', 'cosmic-gaming', 'cosmic-nvidia-gaming')
 REGISTRY = 'ghcr.io/razorfinos-org'
 REPO = 'RazorfinOS-org/cosmic-build-meta'
-IDENTITY = f'https://github.com/{REPO}/.github/workflows/build.yml@refs/heads/main'
+IDENTITY = f'https://github.com/{REPO}/.github/workflows/publish.yml@refs/heads/main'
+LEGACY_IDENTITY = f'https://github.com/{REPO}/.github/workflows/build.yml@refs/heads/main'
 ISSUER = 'https://token.actions.githubusercontent.com'
 DIGEST = re.compile(r'sha256:[0-9a-f]{64}')
 SHA = re.compile('[0-9a-f]{40}')
@@ -38,17 +39,22 @@ def verify(image, digest, sha=None):
     if image not in IMAGES or not DIGEST.fullmatch(digest) or (sha is not None and not SHA.fullmatch(sha)):
         raise ValueError('Invalid image, manifest digest or Git SHA')
     ref = f'{REGISTRY}/{image}@{digest}'
-    signature = ['cosign', 'verify', '--certificate-identity', IDENTITY,
-                 '--certificate-oidc-issuer', ISSUER]
-    # Older main builds used legacy cosign signature storage. Both paths
-    # require exactly the same issuer, workflow and branch.
-    if subprocess.run([*signature, ref], stdout=sys.stderr).returncode:
-        subprocess.run([*signature, '--new-bundle-format=false', ref], check=True, stdout=sys.stderr)
-    provenance = ['gh', 'attestation', 'verify', f'oci://{ref}', '--repo', REPO,
-                  '--cert-identity', IDENTITY, '--source-ref', 'refs/heads/main']
-    if sha:
-        provenance += ['--source-digest', sha]
-    subprocess.run(provenance, check=True, stdout=sys.stderr)
+    # Only an existing channel may predate the split. New candidates and
+    # every promotion require the separate main publisher and exact source.
+    identities = (IDENTITY,) if sha else (IDENTITY, LEGACY_IDENTITY)
+    for identity in identities:
+        signature = ['cosign', 'verify', '--certificate-identity', identity,
+                     '--certificate-oidc-issuer', ISSUER]
+        if all(subprocess.run([*signature, *flags, ref], stdout=sys.stderr).returncode
+               for flags in ([], ['--new-bundle-format=false'])):
+            continue
+        provenance = ['gh', 'attestation', 'verify', f'oci://{ref}', '--repo', REPO,
+                      '--cert-identity', identity, '--source-ref', 'refs/heads/main']
+        if sha:
+            provenance += ['--source-digest', sha]
+        subprocess.run(provenance, check=True, stdout=sys.stderr)
+        return
+    raise RuntimeError(f'No trusted main signature for {ref}')
 
 
 def receipts(directory, sha):
@@ -66,13 +72,14 @@ def receipts(directory, sha):
 
 def select(operation, run, receipt, directory):
     """Only accept a receipt from the preceding gate, never a PR artifact."""
-    workflow, channel = {'testing': ('build', 'nightly'), 'stable': ('promote', 'testing'),
+    workflow, channel = {'testing': ('publish', 'nightly'), 'stable': ('promote', 'testing'),
                          'rollback': ('promote', 'stable')}[operation]
     if (run['path'] != f'.github/workflows/{workflow}.yml' or run['head_branch'] != 'main'
             or run['head_repository']['full_name'] != REPO or run['conclusion'] != 'success'
-            or run['event'] not in ('push', 'schedule', 'workflow_dispatch')
+            or run['event'] not in ('workflow_run', 'workflow_dispatch')
             or receipt['channel'] != channel or not SHA.fullmatch(receipt['sha'])
-            or (workflow == 'build' and run['head_sha'] != receipt['sha'])):
+            or (workflow == 'publish' and run['head_sha'] != receipt['sha'])
+            or (workflow == 'promote' and run['event'] != 'workflow_dispatch')):
         raise ValueError(f'Expected a successful main {channel} run')
     manifests = receipt['after']
     if set(manifests) != set(IMAGES) or not all(DIGEST.fullmatch(d) for d in manifests.values()):
@@ -112,6 +119,9 @@ def promote(manifests, sha, channel, journal, *, bootstrap=False):
                 raise RuntimeError(f'{image}:{channel} changed during preflight')
             attempted.append(image)
             tag(image, manifests[image], channel)
+        for image, digest in manifests.items():
+            if resolve(image, channel) != digest:
+                raise RuntimeError(f'{image}:{channel} changed during promotion')
     except (Exception, KeyboardInterrupt):
         for image in reversed(attempted):
             try:
@@ -133,6 +143,7 @@ def main():
     check.add_argument('image', choices=IMAGES)
     check.add_argument('tag')
     check.add_argument('--sha')
+    check.add_argument('--candidate', action='store_true', help='verify an exact publish receipt digest')
     source = actions.add_parser('select')
     source.add_argument('operation', choices=('testing', 'stable', 'rollback'))
     source.add_argument('run', type=Path)
@@ -147,7 +158,9 @@ def main():
                      json.loads(args.receipt.read_text()), Path('receipts'))
         print(f'SOURCE_SHA={sha}')
     elif args.action == 'verify':
-        digest = resolve(args.image, args.tag)
+        if args.candidate and not args.sha:
+            parser.error('A candidate requires the exact source SHA')
+        digest = args.tag if args.candidate else resolve(args.image, args.tag)
         verify(args.image, digest, args.sha)
         print(digest)
     else:

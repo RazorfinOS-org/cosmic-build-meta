@@ -10,7 +10,7 @@ on:
         required: true
         options: [testing, stable, rollback]
       source_run:
-        description: Successful main build run (testing), testing promotion run (stable), or stable promotion run (rollback)
+        description: Successful main publish run (testing), testing promotion run (stable), or prior stable promotion run (rollback)
         type: string
         required: true
       bootstrap:
@@ -27,6 +27,7 @@ permissions:
 concurrency:
   group: cosmic-channel-writer
   cancel-in-progress: false
+  queue: max
 
 jobs:
   promote:
@@ -77,6 +78,7 @@ jobs:
         if: always() && hashFiles('channel.json') != ''
         with:
           name: channel-receipt
+          retention-days: 90
           path: channel.json
           overwrite: true
           if-no-files-found: error

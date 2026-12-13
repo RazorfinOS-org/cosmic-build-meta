@@ -90,6 +90,16 @@ class Channel(unittest.TestCase):
             channel.promote({}, SHA, 'nightly', self.journal)
         self.tag.assert_not_called()
 
+    def test_testing_requires_exact_main_publish_receipt(self):
+        run = dict(path='.github/workflows/publish.yml', event='workflow_run', head_branch='main',
+                   head_sha=SHA, head_repository={'full_name': channel.REPO}, conclusion='success')
+        receipt = dict(channel='nightly', sha=SHA, after=NEW)
+        for change in ({'event': 'pull_request'}, {'path': '.github/workflows/build.yml'},
+                       {'head_sha': 'b' * 40}, {'conclusion': 'failure'}):
+            with self.assertRaises(ValueError):
+                channel.select('testing', run | change, receipt, self.root / 'invalid')
+        self.assertEqual(channel.select('testing', run, receipt, self.root / 'ok'), SHA)
+
     def test_stable_and_rollback_require_the_correct_successful_run(self):
         run = {'path': '.github/workflows/promote.yml', 'head_branch': 'main',
                'head_repository': {'full_name': channel.REPO}, 'conclusion': 'success',
@@ -121,6 +131,15 @@ class Registry(unittest.TestCase):
         self.assertIsNone(channel.resolve('cosmic', 'testing', allow_missing=True))
         with self.assertRaises(RuntimeError):
             channel.resolve('cosmic', 'testing')
+
+    @patch('channel.subprocess.run')
+    def test_only_existing_tags_allow_the_old_main_signer(self, run):
+        run.side_effect = lambda cmd, **kw: subprocess.CompletedProcess(cmd, int(channel.IDENTITY in cmd))
+        with self.assertRaises(RuntimeError):
+            channel.verify('cosmic', NEW['cosmic'], SHA)
+        self.assertTrue(all(channel.LEGACY_IDENTITY not in call.args[0] for call in run.call_args_list))
+        channel.verify('cosmic', OLD['cosmic'])
+        self.assertIn(channel.LEGACY_IDENTITY, run.call_args.args[0])
 
     @patch('channel.subprocess.run')
     def test_verify_matches_signature_and_source_commit(self, run):
