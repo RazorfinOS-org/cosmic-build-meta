@@ -25,7 +25,7 @@ jobs:
           if grep -nE '^  queue:' .github/workflows/*.yml | grep -vE 'queue: max$'; then
             exit 1
           fi
-          "$(go env GOPATH)/bin/actionlint" -ignore '^unexpected key "queue" for concurrency\.'
+          "$(go env GOPATH)/bin/actionlint" -ignore '^unexpected key "queue" for "concurrency" section\.'
           just lint-shell
       - name: Check platform invariants, tests, ISO and all four image graphs
         run: just validate
