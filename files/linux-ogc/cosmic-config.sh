@@ -1,6 +1,6 @@
 # Hardware-enablement config deltas, applied after fdsdk-config.sh.
-# Ported from projectbluefin/dakota's dakota-config.sh (2026-09-01 Fedora
-# config audit, kernel-core 7.1.8-200.fc44, per-row reviewed). Buckets:
+# Based on the 2026-09-01 Fedora config audit of kernel-core 7.1.8-200.fc44.
+# Hardware categories:
 # VM-guest storage/net, homelab HBAs, laptop camera/audio/input completion.
 # Local deltas beyond the port: TUXEDO/Uniwill, Hyper-V storvsc/keyboard.
 # Uses config-utils.sh enable/module so every option lands in

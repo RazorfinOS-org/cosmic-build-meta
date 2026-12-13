@@ -1,5 +1,5 @@
 name: Prepare a COSMIC runner
-description: Use Dakota's Podman and tool setup, but do not reformat managed runners' storage.
+description: Set up Podman and build tools without reformatting managed runners' storage.
 inputs:
   pool:
     description: Optional ephemeral runner pool. Empty selects GitHub-hosted setup.

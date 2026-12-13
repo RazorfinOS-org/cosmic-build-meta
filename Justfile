@@ -38,8 +38,7 @@ filesystem := env_var_or_default("COSMIC_FILESYSTEM", "btrfs")
 # Used by `chunk-variant` to replace the single squashed layer with N
 # content-based layers so `bootc upgrade` pulls deltas, not the whole image.
 chunkah_image := env_var_or_default("COSMIC_CHUNKAH_IMAGE", "quay.io/coreos/chunkah:v0.6.0@sha256:ff8b8b466a942ec6000445d4001fc661e2fc5a952ad9ee29b4de9ab09d1d1708")
-# Max layers chunkah emits. 120 matches projectbluefin/dakota's proven
-# publish path; containers-storage caps at 500.
+# Maximum number of layers chunkah emits. containers-storage caps this at 500.
 chunk_max_layers := env_var_or_default("COSMIC_CHUNK_MAX_LAYERS", "120")
 
 # Sparse loopback file `generate-bootable-image` writes the install into.
@@ -531,8 +530,8 @@ _effective-ref variant="cosmic":
 # that want to iterate on the cosmic-nvidia image without overwriting
 # the cosmic build's podman tag.
 #
-# Mirrors projectbluefin/dakota's `export` recipe: `podman pull oci:`
-# the BST checkout, then `podman build --squash-all` via an inline
+# Import the BST checkout with `podman pull oci:`, then run
+# `podman build --squash-all` via an inline
 # Containerfile. The squash is mandatory -- bootc 1.15.0's splitstream
 # parser chokes on our raw multi-layer build-oci output.
 [group('image')]
@@ -591,9 +590,8 @@ push-variant variant="cosmic":
 
 # Rechunk an already-built variant image into content-based layers with
 # chunkah, replacing the single squashed layer so `bootc upgrade` pulls
-# deltas instead of the whole ~8 GB image. On the CI publish path since
-# the CAS/chunking overhaul; flags mirror projectbluefin/dakota's proven
-# chunkify (--prune /sysroot/, stale ostree label removal, 120 layers).
+# deltas instead of the whole ~8 GB image. Prune /sysroot/ and remove
+# stale ostree labels before publishing.
 #
 # Flow (all rootful, since the image lives in root's containers-storage):
 #   1. mount a writable copy of the built image's rootfs
@@ -683,7 +681,7 @@ chunk-variant variant="cosmic":
     layers="$(sudo podman inspect "${ref}" --format '{{ "{{ len .RootFS.Layers }}" }}')"
     echo "==> ${ref} rechunked into ${layers} layers; publish with \`just push-variant {{variant}}\`"
 
-# Dakota's BST-native SPDX inventory follows the element graph, not an RPM
+# The BST-native SPDX inventory follows the element graph, not an RPM
 # database (COSMIC does not ship one). It never needs signing credentials.
 [group('image')]
 [positional-arguments]

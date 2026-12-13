@@ -113,7 +113,7 @@ jobs:
       - if: always()
         run: docker logout ghcr.io || true
 
-  # As in Dakota, generating the inventory does not delay channel promotion.
+  # Generate the inventory in parallel so it does not delay channel promotion.
   publish-sbom:
     needs: publish-image
     runs-on: ubuntu-24.04

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""COSMIC's port of Dakota's PR/daily media steps (files/live-iso/LICENSE.dakota).
+"""Build, test and publish COSMIC preview and daily installation media.
 
 Resolve a mutable PR tag once. The bootc disk, ISO and preview receipt all use
 that manifest digest. Only the installed system's update origin follows a tag.
@@ -101,7 +101,7 @@ def resolve(args):
 @contextmanager
 def loopback_lsblk():
     # Ubuntu applies its host lsblk profile inside the bootc container, hiding
-    # loop partitions. Limit Dakota's workaround to this install, not the VM.
+    # loop partitions. Limit the workaround to this install, not the VM.
     profile = '/etc/apparmor.d/lsblk'
     removed = Path(profile).exists() and subprocess.run(
         ['sudo', 'apparmor_parser', '--remove', profile], check=False).returncode == 0

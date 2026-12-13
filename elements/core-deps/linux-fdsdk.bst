@@ -1,7 +1,6 @@
 # freedesktop-sdk stable kernel for the non-gaming variants, built by us
-# so the gaming and non-gaming images share one config formula. Ported
-# from projectbluefin/dakota's core/linux-fdsdk.bst; selected via the
-# unconditional junction override in elements/freedesktop-sdk.bst
+# so the gaming and non-gaming images share one config formula. Selected
+# via the unconditional junction override in elements/freedesktop-sdk.bst
 # (gaming swaps it for core-deps/linux-ogc.bst).
 #
 # This reproduces the recipe of components/linux.bst at our pinned

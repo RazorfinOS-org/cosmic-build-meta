@@ -7,7 +7,7 @@ existing ones of that type are 70% used (btrfs_try_chunk_alloc), so a
 populated filesystem ends with a run of block groups that hold nothing.
 --shrink only cuts the device back to the end of the last device extent, so
 those empty block groups stay in the image: about 2.9 GiB of a 7.7 GiB image
-of the Dakota live ISO's seed filesystem.
+of a live ISO's seed filesystem.
 
 Remove empty data and metadata block groups before the device size is
 computed. An empty block group goes only when a used one of the same type

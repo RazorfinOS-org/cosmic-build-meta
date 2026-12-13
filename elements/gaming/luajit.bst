@@ -6,8 +6,7 @@ kind: manual
 sources:
 - kind: git_repo
   url: github:LuaJIT/LuaJIT.git
-  # Upstream deleted the v2.1.ROLLING tag; pin the v2.1 branch tip
-  # by bare commit like dakota (f277abd).
+  # Upstream deleted the v2.1.ROLLING tag, so pin v2.1 by commit.
   track: v2.1
   ref: 1edc3e52b67eaf6ce5f809be8e17d6862594b8bc
 

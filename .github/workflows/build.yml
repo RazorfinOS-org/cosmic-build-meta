@@ -14,7 +14,7 @@ on:
 permissions:
   contents: read
 
-# Dakota's FIFO protects the shared executor and keeps :pr-N stable through
+# The FIFO queue protects the shared executor and keeps :pr-N stable through
 # testing. Ordinary PRs and merge-queue validation never wait on that pool.
 concurrency:
   group: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'build'))) && 'cosmic-bst-build-global' || format('cosmic-check-{0}', github.run_id) }}
@@ -82,7 +82,7 @@ jobs:
         include:
           - {group: standard, gaming: 'false'}
           - {group: gaming, gaming: 'true'}
-    # Match Dakota's PR gate. Publication on main always needs all four.
+    # Gaming is optional on PRs. Publication on main requires all four images.
     continue-on-error: ${{ github.event_name == 'pull_request' && matrix.group == 'gaming' }}
     env:
       COSMIC_GAMING: ${{ matrix.gaming }}
