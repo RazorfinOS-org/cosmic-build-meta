@@ -85,7 +85,9 @@ jobs:
         while IFS= read -r line; do
           hash=$(printf '%s' "$line" | sed -nE 's/.*-g([0-9a-f]{40}).*/\1/p')
           new=$(printf '%s' "$line" | sed -nE 's/.*epoch-([0-9]+\.[0-9]+\.[0-9]+).*/\1/p')
-          [ -n "$hash" ] && [ -n "$new" ] || continue
+          if [ -z "$hash" ] || [ -z "$new" ]; then
+            continue
+          fi
           old=$(grep -F "$hash" /tmp/track-sources/before.txt 2>/dev/null \
             | sed -nE 's/.*epoch-([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' \
             | head -1)
