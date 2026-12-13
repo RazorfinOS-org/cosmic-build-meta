@@ -7,11 +7,10 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: projectbluefin/actions/bootc-build/setup-runner@48f68c428b675467bfb7841c21a75eee97acc2ef # v1
+    - uses: projectbluefin/actions/bootc-build/setup-runner@972af676563f82b1b41095665e6dfbe46ae63549 # v1
       with:
         storage-backend: ${{ inputs.pool && 'none' || 'btrfs' }}
-        # The pinned updater targets hosted Ubuntu 24.04. Managed images
-        # already provide Podman 5+, skopeo and native overlay support.
-        update-podman: ${{ inputs.pool && 'false' || 'true' }}
+        # Upgrade the hosted 24.04 stack or verify native Podman on 26.04.
+        update-podman: 'true'
         native-overlay: 'true'
         install-tools: '["just"]'

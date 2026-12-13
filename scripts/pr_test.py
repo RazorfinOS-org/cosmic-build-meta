@@ -120,7 +120,9 @@ def boot_disk(args):
     """Install only to a new regular file. No physical device is accepted."""
     pinned = f'{args.image}@{args.digest}'
     auth = os.environ['REGISTRY_AUTH_FILE']
-    run('sudo', 'podman', 'pull', '--quiet', '--authfile', auth, pinned)
+    # Keep root-owned crun state out of the later rootless BST session.
+    podman = ['sudo', 'env', '-u', 'XDG_RUNTIME_DIR', 'podman']
+    run(*podman, 'pull', '--quiet', '--authfile', auth, pinned)
     try:
         with tempfile.TemporaryDirectory(dir=runner_temp()) as tmp:
             disk = Path(tmp) / 'bootable.raw'
@@ -135,7 +137,7 @@ def boot_disk(args):
                     'nvidia-cdi-refresh.path', 'nvidia-cdi-refresh.service',
                     'nvidia-device-nodes.service', 'nvidia-persistenced.service')]
             with loopback_lsblk():
-                run('sudo', 'podman', 'run', '--rm', '--pull=never', '--privileged', '--pid=host',
+                run(*podman, 'run', '--rm', '--pull=never', '--privileged', '--pid=host',
                     '-v', '/var/lib/containers:/var/lib/containers', '-v', '/dev:/dev', '-v', f'{tmp}:/data',
                     pinned, 'bootc', 'install', 'to-disk', '--composefs-backend', '--via-loopback',
                     '--filesystem', 'btrfs', '--bootloader', 'systemd', '--wipe',
@@ -145,7 +147,7 @@ def boot_disk(args):
             run('sudo', 'chown', f'{os.getuid()}:{os.getgid()}', str(disk))
             smoke(disk, 'disk', args.logs / 'bootc-disk.log')
     finally:
-        subprocess.run(['sudo', 'podman', 'rmi', pinned], check=False)
+        subprocess.run([*podman, 'rmi', pinned], check=False)
     append('GITHUB_STEP_SUMMARY', f'- `{pinned}` booted from an installed disk.')
 
 
