@@ -15,7 +15,7 @@ The [COSMIC](https://github.com/pop-os/cosmic-epoch) desktop as a **bootc/OCI im
 **Known caveats**
 
 - Dynamic VM resolution resize is broken pending [smithay PR #1923](https://github.com/Smithay/smithay/pull/1923) being picked up by cosmic-comp's pinned rev. We work around it by pinning a fixed mode via a default `outputs.ron` ([cosmic-epoch #1351](https://github.com/pop-os/cosmic-epoch/issues/1351)).
-- Cold builds can take hours. `project.conf` configures anonymous cache reads; CI can also use an authenticated remote executor.
+- Cold builds can take hours. Local builds use anonymous mirrors. Full CI builds require the shared Bluefin executor and write their results back to the CAS.
 - Only x86_64 has been built end-to-end. aarch64 and riscv64 are wired in `project.conf` but untested.
 - First-login per-user setup wizard is suppressed (settings configured in OEM mode don't carry over).
 - Gaming images are build/boot-tested and the expected stack is present, but actual gameplay/per-game compatibility has not been broadly validated yet.
@@ -117,7 +117,7 @@ Compare the resulting PPMs with the actual ISO: the compositor, desktop wallpape
 | `COSMIC_FILESYSTEM` | `btrfs` | Root filesystem for the bootable image (`btrfs` / `xfs` / `ext4`). |
 | `COSMIC_IMAGE_REGISTRY` | `ghcr.io/razorfinos-org` | GHCR namespace; each variant is its own package under it, matching the `org.opencontainers.image.ref.name` annotation so `bootc upgrade` resolves the same ref post-install. |
 | `COSMIC_VARIANT` | `cosmic` | Variant used by the variant-less dev recipes (`just bootc`, `just generate-bootable-image`); gaming applies via `COSMIC_GAMING`. |
-| `COSMIC_IMAGE_TAG` | `nightly` | Image tag, used as-is on every variant's package. Main builds stage candidates and sign their digests before promotion; PRs do not push images. |
+| `COSMIC_IMAGE_TAG` | `nightly` | Tag shared by all four packages. Labelled PRs publish temporary `pr-N` tags. Main publication signs immutable candidates before promotion. |
 | `COSMIC_BOOTABLE_IMAGE` | `build/bootable.raw` | Path of the sparse raw disk image. |
 | `COSMIC_BOOTABLE_SIZE` | `30G` | Size of the sparse fallocate. |
 | `COSMIC_INSTALL_TARGET` | `build/install-target.raw` | Sparse target disk attached as `/dev/vdb` to `boot-iso` so cosmonaut-installer has somewhere to install onto. |
@@ -233,7 +233,7 @@ include/
   live-image-common.yml          Legacy ISO sysroot-prep/repart scaffolding for both variants
 project.conf                     BST config: RUSTFLAGS, plugin registrations, manual element env
 Justfile                         Podman wrapper for bst commands + image / ISO / VM lifecycle recipes
-.github/workflows/               build.yml (four-image matrix, GHCR push, cosign signing) + iso.yml (ISO dispatch)
+.github/workflows/               validation, CAS builds, previews, publication, daily media and promotion
 docs/images/                     README screenshots
 ```
 
@@ -287,19 +287,13 @@ docs/images/                     README screenshots
 
 ## CI & releases
 
-`build.yml` requires validation and four image builds for code PRs. `Build OK` allows only confirmed documentation-only PRs to skip image builds. Two jobs each build Mesa and NVIDIA with the same kernel, then boot each ISO as USB and optical media, migrate it in QEMU, and boot the resulting disk. Standard Mesa also exercises passphrase and TPM unlock. These are virtio guests; booting NVIDIA media tests the non-NVIDIA fallback, not an actual NVIDIA card. Reproduce with `just test-pr-images` and `COSMIC_GAMING=true just test-pr-images` (needs `jq` and the VM prerequisites above; replaces `.build-iso/`).
+Every PR runs lightweight validation. Add `build` to a trusted same-repository PR to queue the four image variants. The standard and gaming builds run **one at a time** on the shared Bluefin executor. A bot comment lists the tested `:pr-N` images and, when the installer or live media changed, downloadable ISOs. Return to `:nightly` before the PR closes. PR previews never enter the release pipeline.
 
-Main builds run on push, weekly or on demand. They stage each variant at `ghcr.io/razorfinos-org/<image>:sha-<commit>-<run-id>`, sign by digest and attest provenance. Use `python3 scripts/channel.py verify cosmic nightly` with `skopeo`, `cosign` and authenticated `gh` to verify a published image.
-
-`iso.yml` builds standard and gaming media from the corresponding verified NVIDIA manifests. It compares each ISO receipt with its input digest and update tag, runs the VM tests, then uploads the ISO, receipt, checksum list and Sigstore bundle as workflow artifacts. Signing the checksum list is **not** UEFI Secure Boot signing.
-
-`promote.yml` moves `nightly` only after both media tests pass. Manual `testing` takes a successful main build run ID; `stable` takes a successful testing promotion run ID; `rollback` takes the ID of the desired prior stable promotion. Configure required reviewers on the `stable` GitHub environment. Promotions use retained `channel-receipt` artifacts, verify all four signatures and source commits, and retag manifests without rebuilding. Bootstrap is only for an entirely absent channel. GHCR has no multi-package transaction: a failed write triggers best-effort restoration. Inspect `channel.json` and all four tags after interruption or failed restoration.
+On `main`, `publish.yml` exports the completed CAS artifacts, signs and attests their digests, and moves `nightly` only after both standard and gaming installation gates pass. `daily-iso.yml` produces downloads from published images. `promote.yml` promotes or rolls back verified digests without rebuilding. See [CI and releases](docs/ci.md) for the queue, required checks, runner settings, storage, secrets and release run IDs.
 
 `just track-gaming` refreshes both kernels and derives Gamescope gitlinks and Meson wraps from one tag. `just track-nvidia VERSION SHA256` updates the driver fields together and checks the download. `just validate` checks pin consistency and resolves the resulting graphs; it is not a substitute for building both NVIDIA kernel module sets.
 
-PR and ISO builders read public Bluefin and freedesktop-sdk artifact and source caches on port 11001, including for junctions. They receive no CAS credentials or remote execution access. Five parallel PR jobs check the app, session, installer/bootc and two kernel groups for misses. `scripts/pr_cache.py` transfers selected BST artifacts through a network-isolated Unix-socket CAS, not the whole runner cache. The one-day GitHub artifacts are untrusted: import them **only within the same PR run**, never in a privileged workflow. Re-run all jobs if they expire. No PR job saves a shared cache or publishes to GHCR.
-
-Only trusted main image builds can use authenticated Bluefin remote execution and cache writes on port 11002. They can also reuse per-image `actions/cache` entries. A cold public cache still means local compilation; the six-hour hosted job limit applies to each job independently.
+Use `python3 scripts/channel.py verify cosmic nightly` with `skopeo`, `cosign` and authenticated `gh` to check a published digest. A signed container or checksum does not establish UEFI Secure Boot support.
 
 ## Credits
 
@@ -307,4 +301,4 @@ The bootc/OCI pipeline is heavily inspired by [gnome-build-meta](https://gitlab.
 
 The cargo2 source plugin is forked from [buildstream-plugins-community](https://gitlab.com/buildstream/buildstream-plugins-community) with git-submodule support added locally.
 
-The live image builder, migration daemon and VM harness adapt [Dakota](https://github.com/projectbluefin/dakota) (`ac18d90f`; see `files/live-iso/LICENSE.dakota`). The new client uses the pinned libcosmic workspace from [cosmonaut-installer](https://github.com/razorfinos-org/cosmonaut-installer), whose original engine remains available only on the legacy media.
+The CI workflow, CAS configuration and PR preview tooling adapt [Dakota's CI](https://github.com/projectbluefin/dakota/tree/6fa94a3d92def77aed4399b71bed0a1d50131c0c/.github/workflows) (see `files/live-iso/LICENSE.dakota`). The live image builder, migration daemon and VM harness adapt [Dakota](https://github.com/projectbluefin/dakota) (`ac18d90f`; see `files/live-iso/LICENSE.dakota`). The new client uses the pinned libcosmic workspace from [cosmonaut-installer](https://github.com/razorfinos-org/cosmonaut-installer), whose original engine remains available only on the legacy media.
