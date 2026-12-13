@@ -133,6 +133,7 @@ def install(iso: Path, disk: Path, timeout: int, log: Path | None, work: Path,
     serial.write_text("")
     command = smoke.command(iso, "usb", code, variables, serial,
                             extra=target_arguments(disk) + extra, items=credentials(mode))
+    smoke.prepare_kvm()
     process = subprocess.Popen(command, stdin=subprocess.DEVNULL)
     started = time.monotonic()
     outcome: tuple[bool, str] | None = None

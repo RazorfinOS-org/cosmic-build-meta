@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import os
 import shutil
 import subprocess
 import sys
@@ -170,6 +171,18 @@ def main() -> int:
     return boot(args.iso, args.media, args.timeout, args.log)
 
 
+def prepare_kvm() -> None:
+    """Runner device events can reset an ACL between two QEMU processes."""
+    if os.getenv('GITHUB_ACTIONS') != 'true' or os.getenv('COSMIC_CI_KVM') != '1':
+        return
+    if not Path('/dev/kvm').is_char_device():
+        raise RuntimeError('No KVM device on this runner')
+    if not os.access('/dev/kvm', os.R_OK | os.W_OK):
+        subprocess.run(['sudo', '-n', 'setfacl', '-m', f'u:{os.getuid()}:rw', '/dev/kvm'], check=True)
+    # Fail before QEMU with a clear host permission error, never fall back to TCG.
+    os.close(os.open('/dev/kvm', os.O_RDWR))
+
+
 def boot(image: Path, media: str, timeout: int, log: Path | None,
          extra: list[str] | None = None, items: dict[str, str] | None = None) -> int:
     code, variables_template = firmware()
@@ -178,6 +191,7 @@ def boot(image: Path, media: str, timeout: int, log: Path | None,
         shutil.copyfile(variables_template, variables)
         serial = Path(tmp) / "serial.log"
         serial.touch()
+        prepare_kvm()
         process = subprocess.Popen(command(image, media, code, variables, serial, extra, items),
                                    stdin=subprocess.DEVNULL)
         started = time.monotonic()

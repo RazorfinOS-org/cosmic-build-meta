@@ -48,7 +48,7 @@ class Media(unittest.TestCase):
                 self.assertEqual(live_iso.main(['', '']), 0)
             self.assertEqual(run.call_args_list[0].args[0], ['just', 'bst', 'build', 'iso/live.bst'])
 
-    def test_pr_checkout_uses_the_same_sandbox_without_an_extra_copy(self):
+    def test_local_checkout_uses_the_same_sandbox_without_an_extra_copy(self):
         origin = 'ghcr.io/razorfinos-org/cosmic-nvidia-gaming:nightly'
         with tempfile.TemporaryDirectory() as tmp, patch.object(live_iso, 'OUT', Path(tmp)), \
                 patch.object(live_iso, 'run') as run, patch('builtins.print'):

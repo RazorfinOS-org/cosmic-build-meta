@@ -9,7 +9,7 @@ BuildStream (iso/live.bst). That is the form for local work.
 With IMAGE and ORIGIN it comes from an exported or published image. IMAGE is
 anything skopeo reads; ORIGIN is the reference the installed system updates
 from. BuildStream then only supplies the tools (iso/tools.bst) as a sandbox,
-and files/live-iso/build.py runs inside it. In CI, --artifact checks out a
+and files/live-iso/build.py runs inside it. For local work, --artifact checks out a
 local BST image straight into that sandbox's input instead of making a second
 8–10 GiB copy through skopeo.
 """
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -83,7 +84,11 @@ def build_from_image(image: str, origin: str, *, artifact: bool = False) -> None
     else:
         # Only registry builds promise byte-for-byte digest preservation.
         run(["skopeo", "copy", "--preserve-digests", image, f"oci:{OUT / 'image'}:{origin}"])
-        run(["just", "bst", "build", "iso/tools.bst"])
+        if os.environ.get('COSMIC_ISO_FETCH_ONLY') == '1':
+            # The standard builder already populated these runtime artifacts.
+            run(['just', 'bst', 'artifact', 'pull', '--deps', 'run', 'iso/tools.bst'])
+        else:
+            run(["just", "bst", "build", "iso/tools.bst"])
     run(sandbox_command(origin))
     for produced in (OUT / "out").iterdir():
         shutil.move(produced, OUT / produced.name)
