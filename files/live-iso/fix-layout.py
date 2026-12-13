@@ -84,9 +84,10 @@ def main():
         for i, layer in enumerate(manifest['layers']):
             source = blob(src, layer['digest'])
             if layer['mediaType'] != TAR or complete(source):
-                # The importer refuses links that leave the layout.
+                # Older Python versions can hard-link the symlink itself on
+                # Linux. The importer needs a regular file inside the layout.
                 try:
-                    os.link(source, blob(dst, layer['digest']))
+                    os.link(os.path.realpath(source, strict=True), blob(dst, layer['digest']))
                 except OSError:
                     shutil.copyfile(source, blob(dst, layer['digest']))
                 continue
