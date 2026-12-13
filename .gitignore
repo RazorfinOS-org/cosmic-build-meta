@@ -8,6 +8,8 @@ workspaces/
 client.crt
 client.key
 buildstream-ci.conf
+/logs/
+/receipts/
 
 # Build artifacts
 target/

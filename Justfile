@@ -121,7 +121,7 @@ bst *args:
         -v "{{justfile_directory()}}:/src:rw" \
         -v "${HOME}/.cache/buildstream:/root/.cache/buildstream:rw" \
         -v "${HOME}/.config/buildstream:/root/.config/buildstream:ro" \
-        ${EXTRA_MOUNTS:-} \
+        ${BST_PODMAN_EXTRA_ARGS:-} ${EXTRA_MOUNTS:-} \
         -w /src \
         "{{bst2_image}}" \
         bash -c '\
@@ -149,13 +149,8 @@ build:
     just build-variant cosmic
 
 # Build a specific image variant (cosmic or cosmic-nvidia) and load it
-# into rootful podman storage. Used by CI's matrix; locally use this if
-# you want to iterate on the nvidia variant without retypng paths.
-#
-# Tagging follows load-image-variant below: the base variant preserves
-# COSMIC_IMAGE_TAG, while non-base variants prefix unqualified tags
-# (default cosmic-nvidia -> nvidia-nightly). CI passes already-prefixed
-# tags (cosmic-nightly / cosmic-nvidia-nightly), which are preserved.
+# into rootful podman storage. CI separates compilation from export.
+# Every variant gets its own repository with the same COSMIC_IMAGE_TAG.
 [group('build')]
 build-variant variant="cosmic":
     just bst build oci/{{variant}}/image.bst
@@ -285,24 +280,6 @@ test-iso path=".build-iso/cosmic-live.iso" logs="build/iso-logs":
 test-iso-encrypted path=".build-iso/cosmic-live.iso":
     python3 scripts/iso_install_test.py "$1" --unlock passphrase --log build/iso-logs/passphrase.log
     python3 scripts/iso_install_test.py "$1" --unlock tpm --log build/iso-logs/tpm.log
-
-# Use the same host-backed seed builder and test guest as release CI. As
-# with `just iso`, each variant replaces .build-iso/. Keep separate logs.
-[group('image')]
-test-pr-images:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    for variant in cosmic cosmic-nvidia; do
-        image=$(just _effective-image "$variant")
-        origin="ghcr.io/razorfinos-org/$image:nightly"
-        python3 scripts/live_iso.py --artifact "$variant" "$origin"
-        jq -e --arg origin "$origin" '.image_reference == $origin' .build-iso/cosmic-live.json
-        just test-iso .build-iso/cosmic-live.iso "build/iso-logs-$image"
-        if [[ $image == cosmic ]]; then
-            just test-iso-encrypted
-        fi
-        df -h .
-    done
 
 # Compile the Rust client using the locked sources staged by BuildStream.
 [group('dev')]
@@ -566,15 +543,18 @@ load-image-variant variant="cosmic":
     stagedir="build/oci-image-${eff}"
     rm -rf "${stagedir}"
     mkdir -p "$(dirname ${stagedir})"
-    just bst artifact checkout --directory "${stagedir}" oci/{{variant}}/image.bst
+    just bst artifact checkout --deps none --directory "${stagedir}" oci/{{variant}}/image.bst
     image_id=$(sudo podman pull -q "oci:${stagedir}")
     ref="$(just _effective-ref {{variant}})"
+    # Keep workspace credentials and the OCI checkout out of the build context.
+    context=$(mktemp -d)
+    trap 'rmdir "$context"' EXIT
     printf 'FROM %s\n' "${image_id}" | sudo podman build \
         --pull=never \
         --squash-all \
         --security-opt label=type:unconfined_t \
         -t "${ref}" \
-        -f - .
+        -f - "$context"
     sudo podman rmi "${image_id}" >/dev/null 2>&1 || true
     echo "Loaded ${ref}"
 
@@ -659,6 +639,13 @@ chunk-variant variant="cosmic":
     echo "==> Restoring ownership BuildStream can't carry"
     sudo files/chunkah/fix-ownership.sh "${rootfs}"
 
+    # Apply revision metadata after BST so a commit never invalidates the CAS.
+    labels=()
+    if [[ -n ${OCI_IMAGE_REVISION:-} ]]; then
+        [[ $OCI_IMAGE_REVISION =~ ^[0-9a-f]{40}$ ]]
+        labels+=(--label "org.opencontainers.image.revision=$OCI_IMAGE_REVISION"
+                 --label "org.opencontainers.image.version={{image_tag}}")
+    fi
     echo "==> Running chunkah (max-layers {{chunk_max_layers}})"
     sudo podman run --rm \
         --security-opt label=disable \
@@ -675,6 +662,7 @@ chunk-variant variant="cosmic":
             --label ostree.final-diffid- \
             --annotation "org.opencontainers.image.ref.name=${ref}" \
             --label "containers.bootc=1" \
+            "${labels[@]}" \
             --output oci:/out/img
 
     sudo podman unmount "${cid}" >/dev/null
@@ -694,6 +682,33 @@ chunk-variant variant="cosmic":
 
     layers="$(sudo podman inspect "${ref}" --format '{{ "{{ len .RootFS.Layers }}" }}')"
     echo "==> ${ref} rechunked into ${layers} layers; publish with \`just push-variant {{variant}}\`"
+
+# Dakota's BST-native SPDX inventory follows the element graph, not an RPM
+# database (COSMIC does not ship one). It never needs signing credentials.
+[group('image')]
+[positional-arguments]
+sbom variant="cosmic":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "$1" in
+        cosmic|cosmic-nvidia) ;;
+        *) echo 'Expected cosmic or cosmic-nvidia' >&2; exit 2 ;;
+    esac
+    name=$(just _effective-image "$1")
+    mkdir -p build/install-source-{cosmic,cosmic-nvidia} "$HOME/.cache/buildstream" "$HOME/.cache/pip"
+    podman run --rm --privileged --device /dev/fuse --network=host \
+        -v "$PWD:/src:rw" -w /src \
+        -v "$HOME/.cache/buildstream:/root/.cache/buildstream:rw" \
+        -v "$HOME/.cache/pip:/root/.cache/pip:rw" \
+        -e ELEMENT="oci/$1/image.bst" -e IMAGE="$name" -e SHA="$(git rev-parse HEAD)" \
+        -e GAMING="{{gaming}}" "{{bst2_image}}" bash -eu -c '
+            pip install --quiet git+https://gitlab.com/BuildStream/buildstream-sbom.git@0706fec3bedf6f73bd9d2fed32c2aed585feef8d
+            buildstream-sbom "$ELEMENT" --spdx-name "$IMAGE" \
+                --spdx-namespace "https://github.com/RazorfinOS-org/cosmic-build-meta/sbom/$SHA/$IMAGE" \
+                --spdx-creator "Tool: buildstream-sbom" --spdx-creator "Organization: RazorfinOS-org" \
+                --deps all --option gaming "$GAMING" --output "/src/build/$IMAGE.spdx.json"
+        '
+    jq -e '.packages | length > 0' "build/$name.spdx.json"
 
 # Push every built variant image to GHCR: the four published identities
 # (cosmic, cosmic-nvidia, and the gaming flavour of each). Skips any not

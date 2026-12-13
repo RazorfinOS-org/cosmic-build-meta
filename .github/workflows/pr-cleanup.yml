@@ -1,0 +1,90 @@
+name: PR cleanup
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+# Wait for any in-flight preview writer. Never race a reopened PR.
+concurrency:
+  group: ${{ github.event.pull_request.head.repo.full_name == github.repository && 'cosmic-bst-build-global' || format('cleanup-{0}', github.run_id) }}
+  queue: max
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PR_TAG: pr-${{ github.event.pull_request.number }}
+
+jobs:
+  closed:
+    if: github.repository == 'RazorfinOS-org/cosmic-build-meta' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
+    outputs:
+      state: ${{ steps.pr.outputs.state }}
+    steps:
+      - id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '"state=" + .state' >> "$GITHUB_OUTPUT"
+
+  images:
+    needs: closed
+    if: needs.closed.outputs.state == 'closed'
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    steps:
+      - name: Delete only versions whose sole tag is this PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for image in cosmic cosmic-nvidia cosmic-gaming cosmic-nvidia-gaming; do
+            versions="orgs/$GITHUB_REPOSITORY_OWNER/packages/container/$image/versions"
+            gh api --paginate --slurp "$versions?per_page=100" | jq -r --arg tag "$PR_TAG" \
+              '.[][] | select(.metadata.container.tags == [$tag]) | .id' > ids
+            while read -r id; do
+              gh api "$versions/$id" | jq -e --arg tag "$PR_TAG" '.metadata.container.tags == [$tag]' >/dev/null
+              gh api --method DELETE "$versions/$id"
+            done < ids
+          done
+
+  downloads:
+    needs: closed
+    if: needs.closed.outputs.state == 'closed'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Remove the PR's Actions downloads, including superseded runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions/artifacts"
+          for image in cosmic cosmic-nvidia cosmic-gaming cosmic-nvidia-gaming; do
+            name="live-$image-$PR_TAG"
+            gh api --paginate --slurp "$api?name=$name&per_page=100" | jq -r --arg name "$name" \
+              '.[].artifacts[] | select(.name == $name and .expired == false) | .id' > ids
+            while read -r id; do gh api --method DELETE "$api/$id"; done < ids
+          done
+      - name: Remove only the matching COSMIC objects from R2
+        if: always() && steps.checkout.outcome == 'success'
+        env:
+          R2_ACCESS_KEY: ${{ secrets.R2_ACCESS_KEY }}
+          R2_SECRET_KEY: ${{ secrets.R2_SECRET_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          ISO_PUBLIC_URL: ${{ vars.ISO_PUBLIC_URL }}
+        run: python3 scripts/pr_test.py delete-isos --tag "$PR_TAG"

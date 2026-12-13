@@ -1,11 +1,6 @@
 name: Generate BuildStream CI config
 description: Write BuildStream CI config for remote builds and local artifact consumers.
 
-# Writes buildstream-ci.conf + client.crt/client.key into the workspace
-# root (= /src in the bst container); consume with
-# BST_FLAGS: --config /src/buildstream-ci.conf. Without CASD credentials
-# use the public read-only mirrors, including for junctions.
-
 inputs:
   enable-remote-execution:
     description: Route build actions and CAS storage through cache.projectbluefin.io.
@@ -14,6 +9,17 @@ inputs:
     description: Publish built artifacts and fetched sources during the BuildStream build.
     required: false
     default: 'false'
+  max-jobs:
+    description: Compiler jobs per builder on the shared execution host.
+    default: '16'
+  casd-socket:
+    description: >-
+      casd's unix socket on build-pool runners that sit on the cache server.
+      Used instead of the mTLS endpoint only when it exists and the job has
+      both remote execution and pushes enabled, so signing jobs (push off)
+      never reach it.
+    required: false
+    default: /run/casd/casd.sock
 
 runs:
   using: composite
@@ -23,24 +29,41 @@ runs:
       env:
         ENABLE_REMOTE_EXECUTION: ${{ inputs.enable-remote-execution }}
         ENABLE_PUSH: ${{ inputs.enable-push }}
+        CASD_SOCKET: ${{ inputs.casd-socket }}
+        REMOTE_JOBS: ${{ inputs.max-jobs }}
       run: |
         set -euo pipefail
         WORKSPACE_ROOT="${GITHUB_WORKSPACE:-$PWD}"
-
-        if [[ ${GITHUB_EVENT_NAME:-} == pull_request* ]] &&
-           [[ -n ${CASD_CLIENT_KEY:-} || -n ${CASD_CLIENT_CERT:-} || ${ENABLE_PUSH:-false} != false || ${ENABLE_REMOTE_EXECUTION:-false} != false ]]; then
-          echo '::error::pull requests must use anonymous read-only caches'
+        # The build workflow checks the event, repository, label and live PR
+        # head before it passes credentials. Only that job gets write access.
+        if [[ "$ENABLE_REMOTE_EXECUTION" != "$ENABLE_PUSH" ]]; then
+          echo '::error::select either remote build with push or fetch-only mode'
           exit 1
         fi
+        if [[ ! $REMOTE_JOBS =~ ^[1-9][0-9]*$ ]]; then
+          echo '::error::max-jobs must be a positive integer'
+          exit 1
+        fi
+        mkdir -p "$WORKSPACE_ROOT/logs"
 
+        # A unix: remote is a plaintext gRPC channel with no TLS or client
+        # identity (buildbox-common's ConnectionOptions accepts http://,
+        # https://, grpc://, grpcs:// and unix:), and the socket grants full
+        # read-write access to the production CAS. Only build-pool jobs with
+        # remote execution and pushes on may use it; everything else keeps
+        # the mTLS endpoint.
+        USE_SOCKET=false
         if [[ "${ENABLE_REMOTE_EXECUTION:-false}" == "true" ]] &&
-           { [[ -z "${CASD_CLIENT_CERT:-}" ]] || [[ -z "${CASD_CLIENT_KEY:-}" ]]; }; then
-          echo "::error::remote execution was requested but CASD client credentials are missing"
-          exit 1
+           [[ "${ENABLE_PUSH:-true}" == "true" ]] &&
+           [[ -n "${CASD_SOCKET:-}" ]] && [[ -S "$CASD_SOCKET" ]]; then
+          USE_SOCKET=true
         fi
 
-        # Never create credential files for an anonymous build.
-        if [[ -n "${CASD_CLIENT_CERT:-}" && -n "${CASD_CLIENT_KEY:-}" ]]; then
+        if [[ "$USE_SOCKET" == false ]]; then
+          if [[ -z ${CASD_CLIENT_CERT:-} || -z ${CASD_CLIENT_KEY:-} ]]; then
+            echo '::error::CASD client credentials are missing for the authenticated endpoint'
+            exit 1
+          fi
           (umask 077
            set -o noclobber
            printf '%s\n' "$CASD_CLIENT_CERT" > "$WORKSPACE_ROOT/client.crt"
@@ -64,20 +87,43 @@ runs:
         EOF
         )
 
-        if [[ "${ENABLE_REMOTE_EXECUTION:-false}" == "true" ]]; then
-          BUILDERS=2
-          MAX_JOBS=8
+        # Bluefin CAS: the socket on colocated build runners, mTLS otherwise.
+        # just bst runs BuildStream in a container, so the socket directory is
+        # mounted into it through BST_PODMAN_EXTRA_ARGS.
+        if [[ "$USE_SOCKET" == "true" ]]; then
+          CAS_URL="unix:${CASD_SOCKET}"
+          CAS_AUTH=""
+          # Over the socket, keepalive pings reach casd itself rather than
+          # Traefik. casd sets no --permit-keepalive-time, so gRPC's server
+          # default applies: pings under five minutes apart are strikes and
+          # the second closes the connection (too_many_pings), which kills
+          # long Execute streams around twelve minutes in.
+          CONNECTION_CONFIG="${CONNECTION_CONFIG/keepalive-time: 180/keepalive-time: 360}"
+          SOCKET_DIR="$(dirname "$CASD_SOCKET")"
+          if [[ -n "${GITHUB_ENV:-}" ]]; then
+            echo "BST_PODMAN_EXTRA_ARGS=${BST_PODMAN_EXTRA_ARGS:-} -v ${SOCKET_DIR}:${SOCKET_DIR}:rw" >> "$GITHUB_ENV"
+          fi
+          echo "Bluefin CAS transport: unix socket ${CASD_SOCKET}"
         else
-          # One large link at a time on a 16 GiB runner. Give the kernel
-          # all four CPUs rather than making it run make -j1.
-          BUILDERS=1
-          MAX_JOBS=4
+          CAS_URL="https://cache.projectbluefin.io:11002"
+          CAS_AUTH="$CLIENT_AUTH"
+          echo "Bluefin CAS transport: mTLS"
+        fi
+
+        # Size the two builders for the execution host, not the coordinator.
+        # Fetch-only jobs must materialize their artifacts locally.
+        if [[ "${ENABLE_REMOTE_EXECUTION:-false}" == "true" ]]; then
+          MAX_JOBS=$REMOTE_JOBS
+          BUILDERS=2
+        else
+          MAX_JOBS=1
+          BUILDERS=2
         fi
 
         cat > "$WORKSPACE_ROOT/buildstream-ci.conf" <<BSTCONF
         scheduler:
-          on-error: quit
-          fetchers: 16
+          on-error: continue
+          fetchers: 32
           builders: ${BUILDERS}
           network-retries: 3
 
@@ -86,6 +132,7 @@ runs:
           error-lines: 80
 
         cachedir: /root/.cache/buildstream
+        logdir: /src/logs
         BSTCONF
 
         cat >> "$WORKSPACE_ROOT/buildstream-ci.conf" <<BSTCONFBUILD
@@ -94,23 +141,18 @@ runs:
           max-jobs: ${MAX_JOBS}
         BSTCONFBUILD
 
-        PORT=11001
-        PUSH_FLAG=false
-        if [[ -n "${CASD_CLIENT_CERT:-}" && -n "${CASD_CLIENT_KEY:-}" ]]; then
-          PORT=11002
-          [[ ${ENABLE_PUSH:-false} == true ]] && PUSH_FLAG=true
-        else
-          CLIENT_AUTH=''
-        fi
+        PUSH_FLAG=$ENABLE_PUSH
         cat >> "$WORKSPACE_ROOT/buildstream-ci.conf" <<BSTCONFCACHE
-        # Don't append duplicate project or junction remotes to these lists.
         artifacts:
           override-project-caches: true
           servers:
-          - url: https://cache.projectbluefin.io:${PORT}
+          - url: ${CAS_URL}
             push: ${PUSH_FLAG}
         ${CONNECTION_CONFIG}
-        ${CLIENT_AUTH}
+        ${CAS_AUTH}
+          - url: https://gbm.gnome.org:11003
+            push: false
+        ${CONNECTION_CONFIG}
           - url: https://cache.freedesktop-sdk.io:11001
             push: false
         ${CONNECTION_CONFIG}
@@ -118,54 +160,49 @@ runs:
         source-caches:
           override-project-caches: true
           servers:
-          - url: https://cache.projectbluefin.io:${PORT}
+          - url: ${CAS_URL}
             push: ${PUSH_FLAG}
         ${CONNECTION_CONFIG}
-        ${CLIENT_AUTH}
+        ${CAS_AUTH}
+          - url: https://gbm.gnome.org:11003
+            push: false
+        ${CONNECTION_CONFIG}
           - url: https://cache.freedesktop-sdk.io:11001
             push: false
         ${CONNECTION_CONFIG}
-        BSTCONFCACHE
-
-        cat >> "$WORKSPACE_ROOT/buildstream-ci.conf" <<'BSTCONFCACHEBLOCK'
 
         cache:
           cache-buildtrees: never
-          # Leave room outside the CAS for the OCI checkout, composefs tree,
-          # partition images and sparse install disk (used sequentially).
-          reserved-disk-space: 40G
-        BSTCONFCACHEBLOCK
+        BSTCONFCACHE
 
         if [[ "${ENABLE_REMOTE_EXECUTION:-false}" == "true" ]]; then
-          # The top-level storage service makes the runner's local casd a
-          # remote-backed cache, so artifact payloads stay on the BuildBox host.
-          # Keep this out of fetch-only configs (ISO/publish jobs): export must
-          # materialize the final artifact on the runner.
+          # Like GBM, let RE inherit cache.storage-service instead of defining
+          # a separate RE storage service. The runner's local casd is a proxy
+          # and artifact payloads stay on the BuildBox host until needed.
+          # Keep this out of fetch-only publish configs: export must materialize
+          # the final artifact on the runner.
           cat >> "$WORKSPACE_ROOT/buildstream-ci.conf" <<BSTCONFREMOTE
           storage-service:
-            url: https://cache.projectbluefin.io:11002
+            url: ${CAS_URL}
         ${CONNECTION_CONFIG}
-        ${CLIENT_AUTH}
+        ${CAS_AUTH}
 
         remote-execution:
           execution-service:
-            url: https://cache.projectbluefin.io:11002
+            url: ${CAS_URL}
         ${CONNECTION_CONFIG}
-        ${CLIENT_AUTH}
-          storage-service:
-            url: https://cache.projectbluefin.io:11002
-        ${CONNECTION_CONFIG}
-        ${CLIENT_AUTH}
+        ${CAS_AUTH}
           action-cache-service:
-            url: https://cache.projectbluefin.io:11002
-            push: ${PUSH_FLAG}
+            url: ${CAS_URL}
+            push: true
         ${CONNECTION_CONFIG}
-        ${CLIENT_AUTH}
+        ${CAS_AUTH}
         BSTCONFREMOTE
           echo "Remote execution enabled: yes"
         else
           echo "Remote execution enabled: no"
         fi
 
+        cp "$WORKSPACE_ROOT/buildstream-ci.conf" "$WORKSPACE_ROOT/logs/buildstream-ci.conf"
         echo "=== BuildStream CI config ==="
         cat "$WORKSPACE_ROOT/buildstream-ci.conf"

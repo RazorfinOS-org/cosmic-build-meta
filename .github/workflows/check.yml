@@ -20,9 +20,20 @@ jobs:
       - name: Check workflows and shell scripts
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          "$(go env GOPATH)/bin/actionlint"
+          # 1.7.12 predates GitHub's FIFO option. Exempt just that parser
+          # diagnostic and still reject misspelled values or other keys.
+          if grep -nE '^  queue:' .github/workflows/*.yml | grep -vE 'queue: max$'; then
+            exit 1
+          fi
+          "$(go env GOPATH)/bin/actionlint" -ignore '^unexpected key "queue" for concurrency\.'
           just lint-shell
       - name: Check platform invariants, tests, ISO and all four image graphs
         run: just validate
-      - name: Fetch pinned Gamescope sources even with warm artifact caches
-        run: python3 scripts/update_sources.py gamescope --check
+      # Full source fetches belong to the authenticated builders and the
+      # junction tracker, never routine validation on an unlabelled PR.
+      - name: Reject dangling gitlinks
+        run: |
+          if git ls-files --stage | grep '^160000'; then
+            echo '::error::Use pinned BuildStream sources rather than gitlinks'
+            exit 1
+          fi

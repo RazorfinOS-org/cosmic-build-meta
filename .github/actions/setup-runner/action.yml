@@ -1,0 +1,17 @@
+name: Prepare a COSMIC runner
+description: Use Dakota's Podman and tool setup, but do not reformat managed runners' storage.
+inputs:
+  pool:
+    description: Optional ephemeral runner pool. Empty selects GitHub-hosted setup.
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: projectbluefin/actions/bootc-build/setup-runner@48f68c428b675467bfb7841c21a75eee97acc2ef # v1
+      with:
+        storage-backend: ${{ inputs.pool && 'none' || 'btrfs' }}
+        # The pinned updater targets hosted Ubuntu 24.04. Managed images
+        # already provide Podman 5+, skopeo and native overlay support.
+        update-podman: ${{ inputs.pool && 'false' || 'true' }}
+        native-overlay: 'true'
+        install-tools: '["just"]'
