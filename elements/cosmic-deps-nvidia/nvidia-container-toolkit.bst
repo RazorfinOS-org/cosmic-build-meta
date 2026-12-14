@@ -9,8 +9,6 @@ description: |
   /usr/bin/nvidia-ctk and re-runs `nvidia-ctk cdi generate` on driver or
   toolkit changes.
 
-  Ported from projectbluefin/dakota's bluefin-nvidia/nvidia-container-toolkit.bst.
-
 sources:
 - kind: git_repo
   url: github:NVIDIA/nvidia-container-toolkit.git

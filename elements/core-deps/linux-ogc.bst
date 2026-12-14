@@ -27,7 +27,7 @@
 #      gigabytes of DWARF nobody boots with.
 #
 # Version bumps: `just bst source track core-deps/linux-ogc.bst` follows
-# v7.2.*-ogc* tags; update the ogc-localversion variable to match the
+# v7.3.*-ogc* tags; update the ogc-localversion variable to match the
 # new tag. Watch the NVIDIA side when OGC jumps a stable series
 # (e.g. 7.2.x -> 7.3.x): nvidia-drivers.bst must compile against the new
 # tree before the gaming+nvidia variant can ship it.
@@ -58,7 +58,7 @@ variables:
   # OGC patchset revision of the pinned tag; keep in sync with the
   # `ref:` under sources (v<kver>-ogcN-...). Not derivable at build
   # time: the tree ships no EXTRAVERSION or localversion files.
-  ogc-localversion: '-ogc3'
+  ogc-localversion: '-ogc1'
   indep-libdir: '%{prefix}/lib'
   # Modules are stripped by kbuild (INSTALL_MOD_STRIP=1) *before* the
   # module signature is appended; a post-build strip pass would tear
@@ -166,7 +166,7 @@ config:
     # Drop expectations for options this tree no longer offers (the
     # vendored fdsdk config pass targets an older kernel era). Gaming-
     # critical symbols are exempt: losing them must fail the build.
-    find . -name 'Kconfig*' -exec grep -h '^\(menu\)\{0,1\}config ' {} + \
+    find . -name 'Kconfig*' -exec grep -h '^[[:space:]]*\(menu\)\{0,1\}config[[:space:]]' {} + \
       | awk '{print $2}' | sort -u > .kconfig-symbols
     cp expected-configs expected-configs.orig
     while IFS= read -r cfg; do
@@ -263,8 +263,8 @@ public:
 sources:
 - kind: git_repo
   url: github:OpenGamingCollective/linux.git
-  track: v7.2.*-ogc*
-  ref: v7.2.15-ogc1-0-gf6857d4bfd614b90302903490796ef376be0a67d
+  track: v7.3.*-ogc*
+  ref: v7.3.8-ogc1-0-ga38659a092b25eda69359e2c71d7f45ef0ece296
 # Fixups for the OGC patchset itself; review at every tag bump and
 # drop each patch once the fix lands upstream.
 - kind: patch_queue

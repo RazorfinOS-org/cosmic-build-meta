@@ -1,0 +1,84 @@
+name: Promote verified COSMIC images
+
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Promote nightly to testing, testing to stable, or restore an earlier stable set
+        type: choice
+        required: true
+        options: [testing, stable, rollback]
+      source_run:
+        description: Successful main publish run (testing), testing promotion run (stable), or prior stable promotion run (rollback)
+        type: string
+        required: true
+      bootstrap:
+        description: Allow first publication only if all four destination tags are absent
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+  packages: write
+  attestations: read
+
+concurrency:
+  group: cosmic-channel-writer
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main' && github.repository == 'RazorfinOS-org/cosmic-build-meta'
+    runs-on: ubuntu-24.04
+    environment: ${{ (inputs.operation == 'stable' || inputs.operation == 'rollback') && 'stable' || inputs.operation || 'nightly' }}
+    timeout-minutes: 30
+    env:
+      OPERATION: ${{ inputs.operation || 'nightly' }}
+      SOURCE_RUN: ${{ inputs.source_run || github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
+      - name: Select a complete, previously tested release set
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ $SOURCE_RUN =~ ^[0-9]+$ ]]
+          if [[ $OPERATION == nightly ]]; then
+            test "$SOURCE_RUN" = "$GITHUB_RUN_ID"
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+            mkdir receipts
+            for image in cosmic cosmic-nvidia cosmic-gaming cosmic-nvidia-gaming; do
+              gh run download "$SOURCE_RUN" --name "digest-$image" --dir "candidates/$image"
+              cp "candidates/$image/$image.json" receipts/
+            done
+            echo "SOURCE_SHA=$GITHUB_SHA" >> "$GITHUB_ENV"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" > run.json
+            gh run download "$SOURCE_RUN" --name channel-receipt --dir prior
+            python3 scripts/channel.py select "$OPERATION" run.json prior/channel.json >> "$GITHUB_ENV"
+          fi
+      - name: Verify every signature and attestation before retagging any manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BOOTSTRAP: ${{ inputs.bootstrap }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          args=()
+          if [[ $BOOTSTRAP == true && $OPERATION != rollback ]]; then args+=(--bootstrap); fi
+          python3 scripts/channel.py promote "${OPERATION/rollback/stable}" "$SOURCE_SHA" "${args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always() && hashFiles('channel.json') != ''
+        with:
+          name: channel-receipt
+          retention-days: 90
+          path: channel.json
+          overwrite: true
+          if-no-files-found: error

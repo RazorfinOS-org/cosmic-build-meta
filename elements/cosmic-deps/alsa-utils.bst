@@ -1,6 +1,5 @@
 # alsa-utils, mixer-state machinery only (alsactl, restore units, init
-# DB): fdsdk ships alsa-lib alone, so mixer state never survives reboot
-# ("boots with broken sound", dakota#1027).
+# DB): fdsdk ships alsa-lib alone, so mixer state never survives reboot.
 kind: autotools
 
 sources:

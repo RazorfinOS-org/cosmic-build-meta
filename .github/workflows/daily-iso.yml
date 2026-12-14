@@ -1,0 +1,40 @@
+name: Daily COSMIC live ISOs
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Published channel to build and test
+        type: choice
+        default: nightly
+        options: [nightly, testing, stable]
+      skip_upload:
+        description: Keep the downloads in Actions instead of rotating the public R2 files
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+  packages: read
+  attestations: read
+  id-token: write
+
+concurrency:
+  group: daily-live-iso-${{ inputs.channel || 'nightly' }}
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    if: github.repository == 'RazorfinOS-org/cosmic-build-meta' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/iso.yml
+    with:
+      channel: ${{ inputs.channel || 'nightly' }}
+      upload: ${{ inputs.skip_upload != true }}
+    secrets:
+      CASD_CLIENT_KEY: ${{ secrets.CASD_CLIENT_KEY }}
+      R2_ACCESS_KEY: ${{ secrets.R2_ACCESS_KEY }}
+      R2_SECRET_KEY: ${{ secrets.R2_SECRET_KEY }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}

@@ -22,6 +22,12 @@ MODULES=(
     fs/btrfs
     drivers/nvme
     drivers/scsi
+    drivers/message/fusion
+    drivers/pinctrl/intel
+    drivers/usb/storage
+    drivers/usb/host
+    drivers/ata
+    drivers/block/zram
     drivers/pci/controller
     drivers/phy/qualcomm
     drivers/ufs/host
@@ -45,6 +51,12 @@ MODULES_BY_NAME=(
     i2c-qcom-geni
     qcom-pon
     goodix-berlin-spi
+    virtio_blk
+    loop
+    aesni_intel
+    intel-lpss-pci
+    intel-lpss-acpi
+    i2c-designware-pci
 )
 
 install() {
@@ -52,7 +64,7 @@ install() {
         install_file "/usr/bin/${b}"
     done
 
-    for name in ${MODULES_BY_NAME[@]}; do
+    for name in "${MODULES_BY_NAME[@]}"; do
         for path in $(modinfo -k "${kernelver}" -b /usr -n "${name}"); do
             case "${path}" in
                 /*)

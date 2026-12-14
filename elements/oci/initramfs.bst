@@ -50,6 +50,16 @@ config:
     # generate-initramfs about both that and its /systemd subdir so
     # libsystemd-shared's dlopen() targets resolve.
     generate-initramfs /initramfs-root "${version}" /usr/lib/%{abi} /usr/lib/%{abi}/systemd /usr/lib /usr/lib/systemd
+    # Both kernels must boot the live seed and the migrated encrypted disk.
+    config="/usr/lib/modules/${version}/config"
+    grep -qx 'CONFIG_FS_VERITY=y' "$config"
+    for pair in BTRFS_FS:btrfs EROFS_FS:erofs DM_CRYPT:dm-crypt ZRAM:zram VIRTIO_BLK:virtio_blk BLK_DEV_LOOP:loop; do
+      grep -qx "CONFIG_${pair%:*}=y" "$config" && continue
+      find /initramfs-root/usr/lib/modules -name "${pair#*:}.ko*" -print -quit | grep -q . || {
+        echo "Missing boot driver: ${pair}" >&2
+        exit 1
+      }
+    done
 
   - |
     (

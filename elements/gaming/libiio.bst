@@ -18,7 +18,10 @@ depends:
 - freedesktop-sdk.bst:public-stacks/runtime-minimal.bst
 
 variables:
+  # The cmake plugin defaults CMAKE_INSTALL_LIBDIR to literal 'lib', not
+  # %{libdir}. FDSDK's loader looks for libiio.so.0 in the multiarch dir.
   cmake-local: >-
+    -DCMAKE_INSTALL_LIBDIR:PATH=lib/%{abi}
     -DBUILD_SHARED_LIBS=ON
     -DWITH_TESTS=OFF
     -DWITH_EXAMPLES=OFF

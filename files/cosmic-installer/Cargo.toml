@@ -1,0 +1,26 @@
+[package]
+name = "cosmic-install"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+[[bin]]
+name = "cosmic-install"
+path = "cosmic-install.rs"
+
+[dependencies]
+serde_json = "1"
+tokio = { version = "1", features = ["fs", "macros", "process", "rt-multi-thread", "time"] }
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+
+[dependencies.libcosmic]
+git = "https://github.com/pop-os/libcosmic.git"
+rev = "c423ad1bfc25057922406c687f2ddc75ead5ab67"
+default-features = false
+features = ["a11y", "dbus-config", "multi-window", "single-instance", "tokio", "wgpu", "winit"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"

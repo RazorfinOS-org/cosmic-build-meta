@@ -9,6 +9,7 @@ build-depends:
 - freedesktop-sdk.bst:bootstrap/binutils.bst
 - freedesktop-sdk.bst:components/pkg-config.bst
 - freedesktop-sdk.bst:components/findutils.bst
+- freedesktop-sdk.bst:components/sed.bst
 - core-deps/just.bst
 - core/libcosmic.bst
 - freedesktop-sdk.bst:components/wayland.bst
@@ -1378,6 +1379,13 @@ config:
   install-commands:
   - |
     just rootdir="%{install-root}" prefix="%{prefix}" install
+    # Epoch 1.12's defaults still reference the pre-rename wallpapers.
+    # Fix the shared fallback as well as the two per-mode defaults, not
+    # user preferences (including any changes made during installation).
+    for entry in "%{install-root}%{datadir}"/cosmic/com.system76.CosmicBackground*/v1/all; do
+      sed -i -e 's/system76-cosmic-dark.png/COSMIC-Pattern-Dark.png/' \
+             -e 's/system76-cosmic-light.png/COSMIC-Pattern-Light.png/' "$entry"
+    done
   strip-commands:
   - |
     %{strip-binaries}

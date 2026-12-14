@@ -1,0 +1,194 @@
+name: Publish COSMIC images
+
+# Only completed builds of the canonical main branch can supply candidates.
+# Never download artifacts from the triggering workflow, especially PR runs.
+on:
+  workflow_run:
+    workflows: [Build COSMIC images]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_run:
+        type: string
+        required: true
+        description: Successful build.yml run for the current main commit to republish from CAS
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: cosmic-publish-main
+  cancel-in-progress: false
+
+jobs:
+  source:
+    if: >-
+      github.repository == 'RazorfinOS-org/cosmic-build-meta' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository &&
+        (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
+        github.event.workflow_run.head_sha == github.sha))
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require the successful main build for this exact source and signing identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.build_run || github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          [[ $RUN =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" | jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" '
+            .path == ".github/workflows/build.yml" and .head_repository.full_name == $repo and
+            .head_branch == "main" and .head_sha == $sha and .conclusion == "success" and
+            (.event == "push" or .event == "workflow_dispatch")'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+
+  publish-image:
+    needs: source
+    runs-on: ${{ vars.COSMIC_SIGN_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {gaming: 'false', base: cosmic, nvidia: cosmic-nvidia}
+          - {gaming: 'true', base: cosmic-gaming, nvidia: cosmic-nvidia-gaming}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: images
+        uses: ./.github/actions/export-images
+        with:
+          gaming: ${{ matrix.gaming }}
+          pool: ${{ vars.COSMIC_SIGN_RUNNER }}
+          revision: ${{ github.sha }}
+          tag: sha-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          cas-cert: ${{ vars.CASD_CLIENT_CERT }}
+          cas-key: ${{ secrets.CASD_CLIENT_KEY }}
+          token: ${{ github.token }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign both registry manifests by digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ matrix.base }}
+          NVIDIA: ${{ matrix.nvidia }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for image in "$BASE" "$NVIDIA"; do
+            digest=$(jq -er .digest "receipts/$image.json")
+            cosign sign --yes "ghcr.io/razorfinos-org/$image@$digest"
+          done
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-name: ghcr.io/razorfinos-org/${{ matrix.base }}
+          subject-digest: ${{ steps.images.outputs.base-digest }}
+          push-to-registry: true
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-name: ghcr.io/razorfinos-org/${{ matrix.nvidia }}
+          subject-digest: ${{ steps.images.outputs.nvidia-digest }}
+          push-to-registry: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: digest-${{ matrix.base }}
+          path: receipts/${{ matrix.base }}.json
+          overwrite: true
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: digest-${{ matrix.nvidia }}
+          path: receipts/${{ matrix.nvidia }}.json
+          overwrite: true
+          if-no-files-found: error
+      - if: always()
+        run: docker logout ghcr.io || true
+
+  # Generate the inventory in parallel so it does not delay channel promotion.
+  publish-sbom:
+    needs: publish-image
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {image: cosmic, variant: cosmic, gaming: 'false'}
+          - {image: cosmic-nvidia, variant: cosmic-nvidia, gaming: 'false'}
+          - {image: cosmic-gaming, variant: cosmic, gaming: 'true'}
+          - {image: cosmic-nvidia-gaming, variant: cosmic-nvidia, gaming: 'true'}
+    env:
+      IMAGE: ${{ matrix.image }}
+      COSMIC_GAMING: ${{ matrix.gaming }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6 # v2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: digest-${{ matrix.image }}
+          path: receipts
+      - run: just sbom ${{ matrix.variant }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sbom-${{ matrix.image }}
+          path: build/${{ matrix.image }}.spdx.json
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
+      - name: Attach SPDX to this image digest and sign the referrer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          digest=$(jq -er --arg image "$IMAGE" --arg sha "$GITHUB_SHA" \
+            'select(.image == $image and .sha == $sha) | .digest' "receipts/$IMAGE.json")
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          cd build
+          ref="ghcr.io/razorfinos-org/$IMAGE"
+          sbom=$(oras attach --artifact-type application/vnd.spdx+json --format json \
+            "$ref@$digest" "$IMAGE.spdx.json:application/spdx+json" | jq -er .digest)
+          [[ $sbom =~ ^sha256:[0-9a-f]{64}$ ]]
+          cosign sign --yes "$ref@$sbom"
+
+  media:
+    needs: publish-image
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+      attestations: read
+      id-token: write
+    uses: ./.github/workflows/iso.yml
+    with:
+      candidate: true
+    secrets:
+      CASD_CLIENT_KEY: ${{ secrets.CASD_CLIENT_KEY }}
+
+  promote:
+    needs: media
+    permissions:
+      contents: read
+      packages: write
+      actions: read
+      attestations: read
+    uses: ./.github/workflows/promote.yml

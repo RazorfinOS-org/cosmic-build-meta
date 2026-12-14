@@ -1,0 +1,14 @@
+Set the Wayland app ID in the winit-only build, too. The pinned winit
+has Wayland enabled by default. iced_winit otherwise only supplies the
+Linux application ID to X11 unless the separate CCTK backend is enabled.
+Without set_app_id the dock can't match the window to our desktop file.
+
+--- a/.vendored/iced_winit-0.14.0/src/conversion.rs
++++ b/.vendored/iced_winit-0.14.0/src/conversion.rs
+@@ -179,5 +179,5 @@
+             ));
+         }
+-        #[cfg(all(feature = "cctk", target_os = "linux"))]
++        #[cfg(any(feature = "cctk", feature = "wayland-dlopen"))]
+         {
+             use winit::platform::wayland::WindowAttributesWayland;

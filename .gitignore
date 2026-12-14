@@ -8,6 +8,8 @@ workspaces/
 client.crt
 client.key
 buildstream-ci.conf
+/logs/
+/receipts/
 
 # Build artifacts
 target/
@@ -15,6 +17,7 @@ target/
 # VM / image artifacts produced by `just build`, `just generate-bootable-image`,
 # and `just boot-vm` (OCI checkout, sparse disk, OVMF NVRAM, debug socket, console log).
 build/
+.build-iso/
 
 # Python
 __pycache__/
@@ -26,6 +29,5 @@ __pycache__/
 
 # Dev-mode symlinks to sibling repos consumed by `kind: local`. Pair
 # with the Justfile's EXTRA_MOUNTS hook to make them visible from the
-# BST container. Currently unused (cosmonaut-installer is consumed via
-# github:); kept as scaffolding for future sibling-repo development.
+# BST container.
 dev/

@@ -1,6 +1,6 @@
-# zswap kargs + first-boot swapfile (min(RAM/2, 8 GiB)), ported from
-# dakota. Static swap.target.wants symlink instead of a preset so
-# existing installs pick the unit up on upgrade.
+# zswap kargs + first-boot swapfile (min(RAM/2, 8 GiB)). Use a static
+# swap.target.wants symlink instead of a preset so existing installs
+# pick the unit up on upgrade.
 kind: manual
 
 sources:

@@ -34,14 +34,14 @@ depends:
 
 sources:
 - kind: remote
-  # 610.57.04 matches projectbluefin/dakota's pin: 610.43.02 predates the
-  # kernel 7.2 header shuffle and fails on an implicit strncpy declaration.
-  url: nvidia-xfree86:Linux-x86_64/610.57.04/NVIDIA-Linux-x86_64-610.57.04.run
-  ref: b2e935c66b83bb00c0c857bc8e0ee0fd52de9286b40c9cc1eec29a7ce7eb116d
-  filename: NVIDIA-Linux-x86_64-610.57.04.run
+  # Avoid 610.43.02: the kernel 7.2 header changes expose an implicit
+  # strncpy declaration in that driver.
+  url: nvidia-xfree86:Linux-x86_64/620.85.02/NVIDIA-Linux-x86_64-620.85.02.run
+  ref: 7e4d8a1e690ca3d4b9bd5650d19450b864ef970eb4d0a8b3a74dfcb84395e534
+  filename: NVIDIA-Linux-x86_64-620.85.02.run
 
 variables:
-  nvidia-version: '610.57.04'
+  nvidia-version: '620.85.02'
   strip-binaries: ''
 
 config:
@@ -163,8 +163,8 @@ config:
 
     # Keep the binary set narrow. nvidia-modprobe is installed separately
     # with setuid so non-root NVIDIA userspace can create auxiliary nodes.
-    # The OCI image replays this via fakecap; the Live ISO restores setuid
-    # in include/live-image-common.yml.
+    # The live ISO uses the same /usr as the OCI image, including the
+    # setuid mode restored via fakecap.
     for bin in nvidia-smi nvidia-debugdump \
                nvidia-persistenced nvidia-cuda-mps-control \
                nvidia-cuda-mps-server nvidia-bug-report.sh; do

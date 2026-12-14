@@ -1,0 +1,8 @@
+# The ISO build cannot give files to another user, so this does it at boot.
+d /var/home/live 0700 900 900 -
+Z /var/home/live - 900 900 -
+# Match the greeter and OEM session's virtio display mode, without
+# overriding a mode the live user selects after login.
+d /var/home/live/.local/state 0755 900 900 -
+d /var/home/live/.local/state/cosmic-comp 0755 900 900 -
+C /var/home/live/.local/state/cosmic-comp/outputs.ron 0644 900 900 - /usr/share/cosmic-vm-defaults/outputs.ron

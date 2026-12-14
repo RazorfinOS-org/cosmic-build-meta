@@ -30,6 +30,8 @@ install_files() {
     done
 }
 
+# Used by the sourced module's install function.
+# shellcheck disable=SC2034
 multiarch="$(gcc -print-multiarch)"
 
 . "${moddir}/module.sh"

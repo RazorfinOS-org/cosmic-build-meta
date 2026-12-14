@@ -7,6 +7,7 @@ BINARIES=(
     systemd-ask-password
     systemd-cgls
     systemd-escape
+    systemd-dissect
     systemd-repart
     systemd-run
     systemd-sysusers
@@ -95,6 +96,7 @@ UNITS+=(
 
 UNITS+=(
     modprobe@.service
+    systemd-loop@.service
     debug-shell.service
     emergency.service
     systemd-confext.service

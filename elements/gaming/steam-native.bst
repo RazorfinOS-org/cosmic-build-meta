@@ -9,7 +9,7 @@ kind: manual
 
 # The CDN's client/installer/steam.deb is an unversioned URL: Valve's
 # 1.0.0.87 release changed its content under our pinned sha256 and broke
-# every fetch (dakota testing CI, 2026-08-03). The apt pool serves the
+# every fetch. The apt pool serves the
 # identical payload at a versioned path that never changes once published,
 # so pin that instead; bumps are an explicit url+ref+filename change here.
 sources:

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Install COSMIC
+Name[es]=Instalar COSMIC
+Comment=Move this live system to disk and set up your account
+Comment[es]=Transfiera el sistema en ejecución al disco y configure su cuenta
+Exec=/var/opt/cosmic-installer/cosmic-install
+Icon=dev.cosmonaut.Installer
+Terminal=false
+StartupWMClass=dev.cosmonaut.Installer
+Categories=System;

@@ -1,0 +1,16 @@
+name: Prepare a COSMIC runner
+description: Set up Podman and build tools without reformatting managed runners' storage.
+inputs:
+  pool:
+    description: Optional ephemeral runner pool. Empty selects GitHub-hosted setup.
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: projectbluefin/actions/bootc-build/setup-runner@972af676563f82b1b41095665e6dfbe46ae63549 # v1
+      with:
+        storage-backend: ${{ inputs.pool && 'none' || 'btrfs' }}
+        # Upgrade the hosted 24.04 stack or verify native Podman on 26.04.
+        update-podman: 'true'
+        native-overlay: 'true'
+        install-tools: '["just"]'

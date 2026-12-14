@@ -1,22 +1,21 @@
 # cosmic-build-meta
 
-The [COSMIC](https://github.com/pop-os/cosmic-epoch) desktop as a **bootc/OCI image** and **bootable Live ISO**, built with [BuildStream 2.x](https://buildstream.build/) on top of [freedesktop-sdk](https://freedesktop-sdk.io/). Boots end-to-end into `cosmic-initial-setup` in QEMU. Also consumable as a BuildStream **junction** by downstream OS-image projects.
+The [COSMIC](https://github.com/pop-os/cosmic-epoch) desktop as a **bootc/OCI image** and **bootable Live ISO**, built with [BuildStream 2.x](https://buildstream.build/) on top of [freedesktop-sdk](https://freedesktop-sdk.io/). The new live migration path is experimental. Also consumable as a BuildStream **junction** by downstream OS-image projects.
 
 ![Cosmic Desktop](docs/images/cosmic-desktop.png)
 
 ## Status
 
-- **132 local elements** (`elements/`), ~700 with freedesktop-sdk transitives. `just build` succeeds with 0 failures from a cold cache.
-- **Two GPU variants × an optional gaming axis** = four images. `cosmic` (Mesa, default) and `cosmic-nvidia` (NVIDIA proprietary 610.43.02 driver, open kernel modules, EGL/GBM userspace, device-node and logind/udev glue) build from the same BST graph; only the top-level image stack differs. The `gaming` project option (`-o gaming true`, or `COSMIC_GAMING=true` in the Justfile) layers the gaming stack onto either GPU variant, producing `cosmic-gaming` and `cosmic-nvidia-gaming`.
+- **Two GPU variants × an optional gaming axis** = four images. `cosmic` (Mesa, default) and `cosmic-nvidia` (NVIDIA proprietary driver, open kernel modules, EGL/GBM userspace, device-node and logind/udev glue) build from the same BST graph; only the top-level image stack differs. The `gaming` project option (`-o gaming true`, or `COSMIC_GAMING=true` in the Justfile) layers the gaming stack onto either GPU variant, producing `cosmic-gaming` and `cosmic-nvidia-gaming`.
 - **Gaming variant** (opt-in) inspired by Bazzite/OpenGamingCollective: adds the gaming stack **and swaps the kernel** for the Open Gaming Collective build (sched_ext schedulers, ntsync, handheld enablement) via a freedesktop-sdk junction override of `components/linux.bst` → `core-deps/linux-ogc.bst`. The stack itself is native Steam launcher/bootstrap, native gamescope + OGC game-mode session, host GameMode, Steam/controller udev rules, SDL controller DB, native MangoHud/vkBasalt, InputPlumber, Vulkan discovery glue, SDL/audio/input compatibility libraries, and first-boot Flathub preinstalls for Lutris, Heroic, Bottles, ProtonPlus, Protontricks, and GOverlay. The variant has been built and boot-tested end-to-end with the gaming stack present; broad gameplay validation is still pending. The default (non-gaming) image no longer ships Steam.
 - **Bootable image** (`bootable.raw`): boots into `cosmic-initial-setup` → `cosmic-greeter` → user session under QEMU + KVM + OVMF.
-- **Live ISO**: UEFI-bootable GPT disk image with autologin to a `cosmic-live` user, autostarts [cosmonaut-installer](https://github.com/razorfinos-org/cosmonaut-installer) — a native libcosmic GUI driving a privileged DBus daemon that installs from the OCI image baked into the ISO (`oci:/usr/lib/bootc/install-source/main`) against an opinionated profile (btrfs + composefs + systemd-boot, optional LUKS).
-- **CI**: `build.yml` builds all four images (`{cosmic,cosmic-nvidia}{,-gaming}`) weekly + on push to `main`, publishes each variant to its own package, `ghcr.io/razorfinos-org/<image>:{nightly,vX.Y.Z}` with keyless cosign signing and SLSA build-provenance attestations. Live ISOs are built by a separate `iso.yml` `workflow_dispatch` that bakes a published image into the ISO — kept out of the main build so image publishing isn't gated on the slower ISO assembly.
+- **Live ISO**: hybrid UEFI media with a native libcosmic client. The installer migrates the running Btrfs filesystem and hands the seat to COSMIC Initial Setup, without asking the user to reboot. The x86_64 Mesa ISO has passed offline QEMU boot, migration and standalone disk boot, including passphrase and virtual TPM 2.0 installs. The native account creation and login flow has also been exercised in a plain-disk VM. Physical hardware and Secure Boot remain unverified; use disposable VMs.
+- **CI**: builds four OCI images, verifies signatures and provenance, and requires both standard and gaming media to pass QEMU installation checks before moving `nightly`.
 
 **Known caveats**
 
 - Dynamic VM resolution resize is broken pending [smithay PR #1923](https://github.com/Smithay/smithay/pull/1923) being picked up by cosmic-comp's pinned rev. We work around it by pinning a fixed mode via a default `outputs.ron` ([cosmic-epoch #1351](https://github.com/pop-os/cosmic-epoch/issues/1351)).
-- No artifact cache stood up yet — cold builds take hours, mostly Rust compile time. CI uses `actions/cache` keyed on the BST cache directory; no public artifact server.
+- Cold builds can take hours. Local builds use anonymous mirrors. Full CI builds require the shared Bluefin executor and write their results back to the CAS.
 - Only x86_64 has been built end-to-end. aarch64 and riscv64 are wired in `project.conf` but untested.
 - First-login per-user setup wizard is suppressed (settings configured in OEM mode don't carry over).
 - Gaming images are build/boot-tested and the expected stack is present, but actual gameplay/per-game compatibility has not been broadly validated yet.
@@ -28,7 +27,7 @@ The [COSMIC](https://github.com/pop-os/cosmic-epoch) desktop as a **bootc/OCI im
 - [podman](https://podman.io/) (rootful)
 - [just](https://github.com/casey/just)
 - ~50 GB free disk space (image build); ~80 GB if you also build the Live ISO
-- For `boot-vm` / `boot-iso`: `qemu-system-x86_64`, OVMF firmware, KVM enabled
+- For VM tests: `qemu-system-x86_64`, OVMF firmware and access to `/dev/kvm`. Python 3.11+ for the scripts; `skopeo` for external OCI sources.
 
 ### Bootable image (qemu-runnable raw disk)
 
@@ -60,24 +59,50 @@ Gaming builds get a `-gaming`-suffixed local image name and tag so they never co
 ### Live ISO (installer medium)
 
 ```sh
-just build-iso                  # produces build/iso/cosmic-stable-amd64.iso
-just boot-iso                   # boots the ISO with a sparse 60 GB virtio target attached as /dev/vdb
+just validate                   # unit tests, pin checks and production graphs
+just check-installer            # compile and package the native client and service
+just iso                        # local OCI graph → .build-iso/cosmic-live.iso
+just test-iso                   # offline QEMU: USB, optical, migration, standalone boot
+just test-iso-encrypted         # passphrase + TPM 2.0 (also needs swtpm)
 ```
 
-Pass `cosmic-nvidia` to either recipe to build / boot the NVIDIA variant.
+`just iso IMAGE ORIGIN` instead imports a skopeo source such as `docker://ghcr.io/razorfinos-org/cosmic-nvidia@sha256:…` and records a **tagged** update origin such as `ghcr.io/razorfinos-org/cosmic-nvidia:nightly`. The local command trusts its input; CI verifies it first. Use an image built with the migration-capable initramfs: pre-migration nightlies lack zram in the initramfs and are rejected even if correctly signed. `just iso` replaces `.build-iso/` on each run. Local builds need enough tmpfs space for the unpacked deployment.
 
-The ISO artifact is really a **UEFI-bootable GPT disk image** with an `.iso` filename (FDSDK 25.08's systemd-repart predates `--el-torito`, so there's no ISO9660 boot catalog). Boot it as a virtio block device, not `-cdrom`; same image can be `dd`'d to a USB stick.
+`just test-iso` allocates a disposable 40 GiB sparse disk, never a host block device. The guest checks the live session, migrates via D-Bus, checks the same boot ID and setup session, then powers down for a separate boot without the ISO. Logs go to `build/iso-logs/`. This runs the plain disk path. `just test-iso-encrypted` repeats installation and standalone boot with a test passphrase and then a disposable `swtpm` TPM 2.0. It checks LUKS unlock and the recovery key without printing either. The guest drives installation through D-Bus; it does not click through the wizard, create an account or exercise Secure Boot. For an interactive install, attach `.build-iso/cosmic-live.iso` and a blank virtual disk to a UEFI VM. Eject the ISO after the installer reports success, then boot the installed disk.
+
+### Reviewing the installer UI
+
+The wizard uses the same centered title, content column and bottom actions as COSMIC Initial Setup. Choose a disk, then select **Next**. Refreshing clears the selection. **Review** never writes to disk; only **Erase disk and install** starts the transaction. Tab and Shift+Tab move focus, Enter activates a button and Escape goes back before installation.
+
+The client has its own manifest and lockfile under `files/cosmic-installer/`. After updating `Cargo.lock`, run `just bst source track --deps none iso/client.bst` and commit the regenerated `cargo2` inventory with the lockfile. Build in a fresh source checkout so Cargo output stays out of the BuildStream local source and the Wayland patch is applied.
+
+To review the libcosmic views without a VM, install a host Rust toolchain and the client's native build dependencies. The tests use an offscreen renderer, synthetic disks and an empty QR placeholder, never the system service. They exercise both themes, a custom accent, high contrast, compact windows and fractional scaling. Set `LC_MESSAGES=es_ES.UTF-8` to check Spanish.
+
+```sh
+just bst source checkout --deps none --directory /src/build/installer-preview iso/client.bst
+(
+  export COSMIC_INSTALL_SNAPSHOTS="$PWD/build/installer-views"
+  cd build/installer-preview/iso-client
+  cargo test --frozen --bin cosmic-install
+)
+# Optional isolated protocol test (Python dbus, GLib and pwquality):
+dbus-run-session -- python3 -B scripts/installer_bus_test.py build/installer-preview/iso-client
+```
+
+Compare the resulting PPMs with the actual ISO: the compositor, desktop wallpaper, active monitor scale, real QR, and second-session handoff need a live test. Never publish captures containing a passphrase, a recovery key, or its QR code.
+
+**Screen reader limitation:** In the live VM, Orca starts but the pinned `iced_winit` backend exposes only the installer frame to AT-SPI. Enabling `libcosmic/a11y` and testing Tab navigation do not establish screen reader support. Before relying on Orca, verify that it announces the selected disk, encryption method, and erase action, and that it does not read passphrases or the recovery key aloud automatically.
 
 ### Debugging the running VM / Live ISO
 
-- `build/console.log` (VM) / `build/iso-console-<variant>.log` (ISO) — full kernel + systemd serial capture, also tee'd live during boot.
-- `build/debug-shell.sock` (VM) / `build/iso-debug-shell-<variant>.sock` (ISO) — always-on root shell on serial1, reachable from another terminal:
+- `build/console.log` captures the developer VM's serial output. ISO tests use guest-only test credentials and log to `build/iso-logs/`.
+- `build/debug-shell.sock` is for the developer VM only. The ISO does not enable a debug shell. To connect to the developer VM:
   ```sh
   socat - UNIX-CONNECT:build/debug-shell.sock
   ```
   Useful when the graphical session is broken and the journal is the only way in.
-- QEMU monitor: `Ctrl-A` then `C` in the `boot-vm` terminal, or `socat - UNIX-CONNECT:build/iso-qemu-<variant>.sock` for the ISO.
-- `cosmic-debug-dump` is installed in both bootc images and both Live ISOs. From a debug shell, run `cosmic-debug-dump --upload` to capture logind/session state, DRM clients, NVIDIA userspace/device nodes, and relevant journals.
+- To open the QEMU monitor, press `Ctrl-A` then `C` in the `boot-vm` terminal.
+- Run `cosmic-debug-dump` from the affected session to capture logind state, DRM clients, NVIDIA userspace/device nodes and relevant journals. Review the log before sharing it.
 
 `just --list` shows every recipe.
 
@@ -88,19 +113,16 @@ The ISO artifact is really a **UEFI-bootable GPT disk image** with an `.iso` fil
 | `BST_ARCH` | host arch | BST `arch` option, passed as `--option arch` to every `bst` invocation. |
 | `COSMIC_GAMING` | `false` | Build the gaming variant. Passed as `--option gaming` to every `bst` invocation; adds `gaming/deps.bst` to the stack and swaps the kernel for the OGC build. Composes with the GPU variant and suffixes the local image name/tag with `-gaming`. |
 | `BST2_IMAGE` | pinned `bst2:8fe67f04…` | Container image used to run BST. Pinned by SHA for reproducibility; bump when upstream rolls a new tag. |
-| `COSMIC_VM_MEMORY` | `4G` | RAM passed to QEMU (`boot-vm` only; `boot-iso` is hard-coded to 32 GB to fit the live env's tmpfs root). |
+| `COSMIC_VM_MEMORY` | `4G` | RAM passed to QEMU by `boot-vm`. |
 | `COSMIC_VM_CPUS` | `4` | vCPU count for `boot-vm`. |
 | `COSMIC_VM_XRES` / `COSMIC_VM_YRES` | `1680` / `1050` | Initial guest resolution. Must agree with `files/oci/cosmic-defaults/outputs.ron` — the Justfile vars only affect QEMU, not cosmic-comp's mode pick. |
 | `COSMIC_OVMF_CODE` / `COSMIC_OVMF_VARS` | `/usr/share/edk2/ovmf/OVMF_{CODE,VARS}.fd` | OVMF firmware paths. Override on Debian (`/usr/share/OVMF/…`) or Arch (`/usr/share/edk2-ovmf/x64/…`). |
 | `COSMIC_FILESYSTEM` | `btrfs` | Root filesystem for the bootable image (`btrfs` / `xfs` / `ext4`). |
 | `COSMIC_IMAGE_REGISTRY` | `ghcr.io/razorfinos-org` | GHCR namespace; each variant is its own package under it, matching the `org.opencontainers.image.ref.name` annotation so `bootc upgrade` resolves the same ref post-install. |
 | `COSMIC_VARIANT` | `cosmic` | Variant used by the variant-less dev recipes (`just bootc`, `just generate-bootable-image`); gaming applies via `COSMIC_GAMING`. |
-| `COSMIC_IMAGE_TAG` | `nightly` | Image tag, used as-is on every variant's package (CI uses `nightly`, `nightly.YYYYMMDD`, `pr-N`, `stable`). |
+| `COSMIC_IMAGE_TAG` | `nightly` | Tag shared by all four packages. Labelled PRs publish temporary `pr-N` tags. Main publication signs immutable candidates before promotion. |
 | `COSMIC_BOOTABLE_IMAGE` | `build/bootable.raw` | Path of the sparse raw disk image. |
 | `COSMIC_BOOTABLE_SIZE` | `30G` | Size of the sparse fallocate. |
-| `COSMIC_INSTALL_TARGET` | `build/install-target.raw` | Sparse target disk attached as `/dev/vdb` to `boot-iso` so cosmonaut-installer has somewhere to install onto. |
-| `COSMIC_INSTALL_TARGET_SIZE` | `60G` | Sparse size of the install target. |
-| `COSMIC_TPM` | unset | Set to `1` on `boot-iso` / `boot-iso-headless` to attach an emulated TPM2 via `swtpm`. State persists in `build/swtpm-state-<variant>/` across boots so TPM2-LUKS unseal works on reboot. Requires `swtpm` on the host. Use to test cosmonaut-installer's TPM2-LUKS install variants. |
 
 ## Using as a junction
 
@@ -172,7 +194,7 @@ The explicit `gaming/public-stacks/*` elements can be consumed as normal add-on 
 
 If you need cargo2-vendored elements (every `core/cosmic-*` is one), register the `cargo2` source plugin in your downstream `project.conf` the same way `cosmic-build-meta` does. If you only consume the pre-built `oci/cosmic/image.bst` artifact, you can skip that.
 
-The `installer/cosmic-images-json.bst` element exists specifically so downstream consumers can override the cosmonaut-installer image picker without touching anything else under `installer/` — re-define the element in your project to ship your own catalog and `default_image`.
+**Downstream migration:** `installer/live-image-*.bst` and the image-picker catalog have been retired. Build `iso/live.bst` for the local Mesa graph, or use `just iso IMAGE ORIGIN` with your own digest-pinned image and tagged update origin. The live desktop is the system that gets installed, so select the image when building the ISO, not after boot.
 
 ## Project layout
 
@@ -187,18 +209,16 @@ elements/
                                  native gamescope + OGC session, GameMode, controller rules/data, MangoHud/vkBasalt,
                                  InputPlumber, Vulkan glue, host compatibility libs, non-Steam gaming Flatpak preinstalls.
                                  The option also swaps the kernel via the freedesktop-sdk.bst junction override.
-  installer/                     Live ISO assembly: live-image (systemd-repart), live-extras (autologin / live-only
-                                 polkit), cosmonaut-installer (libcosmic GUI + DBus daemon), images.json catalog
+  iso/                           Btrfs seed builder, sandbox tools and native installer
   oci/                           Bootc/OCI image assembly chain
     cosmic/                      Default Mesa image (stack, filesystem, image, init-scripts)
     cosmic-nvidia/               NVIDIA variant image
-    cosmic-live/                 Composed Live env root (cosmic stack + installer drop-ins)
-    cosmic-nvidia-live/          Composed Live env root for the NVIDIA variant
     integration/                 Branding, presets, bootc config, tuning drop-ins
   plugins/                       Junctions for buildstream-plugins{,-community}
 files/
   initramfs/                     Vendored generate-initramfs script tree + module set
-  installer/                     Live env drop-ins: greetd autologin, networkd, sysusers, repart partitions, images.json
+  cosmic-installer/              Native libcosmic client, Cargo manifest, lockfile and UI tests
+  live-iso/                      Seed builder, early boot, migration service and live session configuration
   linux-ogc/                     Vendored FDSDK kernel config pass + OGC config fragments for core-deps/linux-ogc.bst
   oci/                           Branding, presets, greetd/PAM config + kiosk wrappers, tmpfiles, sysusers, tuning, debug tools
 plugins/
@@ -207,10 +227,9 @@ plugins/
                                  Vendored from FDSDK (MIT, attribution preserved)
 include/
   aliases.yml                    URL aliases (github / github-media / github-raw / crates / pypi / …)
-  live-image-common.yml          Shared Live ISO sysroot-prep/repart scaffolding for both variants
 project.conf                     BST config: RUSTFLAGS, plugin registrations, manual element env
 Justfile                         Podman wrapper for bst commands + image / ISO / VM lifecycle recipes
-.github/workflows/               build.yml (four-image matrix, GHCR push, cosign signing) + iso.yml (ISO dispatch)
+.github/workflows/               validation, CAS builds, previews, publication, daily media and promotion
 docs/images/                     README screenshots
 ```
 
@@ -220,13 +239,13 @@ docs/images/                     README screenshots
 
 **Bootc/OCI image**. `elements/oci/cosmic/{stack,filesystem,image,init-scripts}.bst` mirrors the `oci/gnomeos/` shape from gnome-build-meta. The final assembly squashes layers with `podman build --squash-all` (see `just load-image`) to work around bootc 1.15's splitstream EOF on multi-layer images.
 
-**NVIDIA variant**. `oci/cosmic-nvidia/stack.bst` depends on the full default stack and adds `cosmic-deps-nvidia/deps.bst`. The NVIDIA stack builds the 610.43.02 `.run` bundle's open kernel modules and proprietary userspace, including GLVND/EGL/GBM JSONs, SONAME links, the `gbm/nvidia-drm_gbm.so` backend symlink, `nvidia-smi`, `nvidia-modprobe`, GSP firmware, and `nvidia-persistenced`. The integration commands re-run `depmod` against the composed root so the NVIDIA modules (`nvidia`, `nvidia-modeset`, `nvidia-drm`, `nvidia-uvm`) join the in-tree module dep graph. nouveau is blacklisted; `nvidia-drm.modeset=1` and `fbdev=1` are set; NVIDIA PCI/DRM devices get Pop/Fedora-style `seat` / `master-of-seat` udev tags; `nvidia-modprobe` and a fallback systemd service create `/dev/nvidia*` auxiliary nodes.
+**NVIDIA variant**. `oci/cosmic-nvidia/stack.bst` depends on the full default stack and adds `cosmic-deps-nvidia/deps.bst`. The NVIDIA stack builds the pinned `.run` bundle's open kernel modules and proprietary userspace, including GLVND/EGL/GBM JSONs, SONAME links, the `gbm/nvidia-drm_gbm.so` backend symlink, `nvidia-smi`, `nvidia-modprobe`, GSP firmware, and `nvidia-persistenced`. The integration commands re-run `depmod` against the composed root so the NVIDIA modules (`nvidia`, `nvidia-modeset`, `nvidia-drm`, `nvidia-uvm`) join the in-tree module dep graph. nouveau is blacklisted; `nvidia-drm.modeset=1` and `fbdev=1` are set; NVIDIA PCI/DRM devices get Pop/Fedora-style `seat` / `master-of-seat` udev tags; `nvidia-modprobe` and a fallback systemd service create `/dev/nvidia*` auxiliary nodes.
 
 **Gaming variant**. The `gaming` project option (`-o gaming true`) is a single boolean threaded through the whole graph rather than a parallel element tree. Conditionally it (1) appends `gaming/deps.bst` to `oci/cosmic/stack.bst`, (2) rewrites `VARIANT`/`VARIANT_ID` in `os-release`, and (3) swaps `components/linux.bst` → `core-deps/linux-ogc.bst` via the `freedesktop-sdk.bst` junction override. Routing the kernel swap through the junction override means every consumer of `components/linux.bst` — `cosmic-deps/base.bst`, `oci/initramfs.bst`, and critically `cosmic-deps-nvidia/nvidia-drivers.bst`, which compiles the NVIDIA modules against the kernel build tree — resolves to the OGC kernel automatically, so module/kernel co-versioning holds by construction in the nvidia+gaming combination. `linux-ogc.bst` reproduces FDSDK's `components/linux.bst` artifact contract exactly (vmlinuz/config at `%{bootdir}`, modules + `build` symlink under `/usr/lib/modules/<kver>/`), swapping in OGC's stable-tree fork and its `ogc.config.set/unset` fragments (sched_ext schedulers, ntsync, BTF, handheld enablement). Because it's the same element paths, the gaming axis composes freely with the GPU axis to give four images.
 
-**Live ISO**. `installer/live-image-<variant>.bst` is a `kind: script` element wrapping `systemd-repart --offline` against `oci/<variant>-live/filesystem.bst` (the live env EROFS root). Both variants share `include/live-image-common.yml` for `/usr/etc` merging, sysusers/shadow synthesis, `depmod`, setuid restoration, and greetd wiring. The Live env has a real greetd PAM file (`/etc/pam.d/greetd`) so `pam_systemd` registers the autologin session with logind before COSMIC starts. The `.iso` artifact is a GPT disk image — there's no ISO9660 boot catalog because FDSDK 25.08's systemd-repart predates `--el-torito`. UEFI boots it as a normal disk via the ESP and chainloads `BOOTX64.EFI`.
+**Live ISO**. `elements/iso/live.bst` combines the image's EFI boot files and composefs deployment with a read-only Btrfs seed using `systemd-repart --el-torito=yes`. An extra initramfs adds `/dev/zram0` for session writes. The installer overlays only `/etc` and `/var`; it does not rebuild the image's `/usr`.
 
-**cosmonaut-installer wiring**. The Live env autologins as `cosmic-live`, autostarts [cosmonaut-installer](https://github.com/razorfinos-org/cosmonaut-installer) — a native libcosmic GUI that drives a privileged DBus daemon (`dev.cosmonaut.Installer1`) running as root. The daemon owns a Rust install engine that runs `bootc install to-filesystem` against an opinionated profile (btrfs + composefs + systemd-boot, optional LUKS via cryptsetup / TPM2). GUI never has root; polkit guards the privileged DBus methods, with a live-only allow-rule (`installer/live-extras.bst`) granting passwordless access to the `cosmic-live` user. The picker reads its catalog from `/etc/cosmonaut-installer/images.json` (`installer/cosmic-images-json.bst`) — a single-image catalog, so the picker self-skips and the user goes welcome → disk picker. Each Live ISO bakes its matching bootc OCI layout into `/usr/lib/bootc/install-source/main`; installs use `oci:/usr/lib/bootc/install-source/main` and work offline. Run `bootc upgrade` after install to move onto the published registry stream.
+**Installation**. `files/cosmic-installer/cosmic-install.rs` calls `dev.cosmonaut.Installer1` on the system bus. The daemon rechecks disk identity and partitions the whole target, optionally using LUKS with a passphrase or TPM. After adding the target to Btrfs and at least seven seconds of progress, the client displays a full-screen transition. A separate greetd instance starts COSMIC Initial Setup on tty2. The service checks the active seat, compositor and wizard before retiring the live desktop on tty1. If setup cannot start, the service returns to tty1 and completes migration so the user can save the key and restart into setup. The installer removes zram and the seed, enables fs-verity and prepares the ESP. The new user's client reconnects for progress, recovery-key acknowledgement and application download status. The recovery key is available as text and a QR code; the installer forgets it on acknowledgement. The normal boot configuration stays on tty1. Keep the media attached until the client confirms completion, and save the recovery key before powering down. First installed boot removes the live account and installer. On non-NVIDIA hardware, the NVIDIA image's update origin switches to the corresponding Mesa package.
 
 **LFS overlays**. cosmic-wallpapers, cosmic-greeter, and cosmic-initial-setup ship media via Git LFS. We disable LFS smudge globally inside the BuildStream container (cargo2 vendoring otherwise breaks on synthetic crate trees), so each LFS-tracked file is layered back in via a `kind: remote` source pointing at `media.githubusercontent.com/media/…` — the `github-media:` URL alias. The `ref:` for each `kind: remote` is the LFS oid sha256, which equals the SHA256 of the file content — exactly what BST expects.
 
@@ -249,8 +268,6 @@ docs/images/                     README screenshots
 | cosmic-edit | `RUSTONIG_SYSTEM_LIBONIG=1` + `oniguruma.bst` build-dep | Use system oniguruma instead of bundled git submodule |
 | Sandbox tooling | `findutils.bst`, `sed.bst`, `make.bst` added per-element as needed | FDSDK runtime image is minimal |
 | Bootc image | `podman build --squash-all` after `bst artifact checkout` | bootc 1.15 splitstream EOF on multi-layer images |
-| Live ISO setuid bits | Explicit `chmod 4755` on `pkexec`/`sudo`/`su`/etc. in `include/live-image-common.yml` | BST's compose step strips setuid; the bootc image dodges via fakecap+build-oci, the live env packs straight to EROFS without it |
-| Live ISO `/etc/shadow` | Synthesise from `/etc/passwd` at image-build time in `include/live-image-common.yml` | FDSDK sysusers leaves `/etc/shadow` empty; without entries, PAM AUTHINFO_UNAVAIL kills greetd |
 | QEMU display | `files/oci/cosmic-defaults/outputs.ron` preset pinning Virtual-1 to 1680×1050 + tmpfiles `C` copy into `~cosmic-{initial-setup,greeter}/.local/state/cosmic-comp/` | smithay PR #1923 unmerged in cosmic-comp; without it the compositor ignores virtio-gpu hot-plug mode changes |
 | First-login wizard re-run | Empty `/etc/skel/.config/cosmic-initial-setup-done` | accountsservice → useradd -m honours `/etc/skel`; the marker makes the autostart exit immediately |
 | Quiet boot | `quiet loglevel=3 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0` kargs + drop `console=tty0` | Avoid kernel/systemd scroll competing with cosmic-comp on the GTK display |
@@ -258,26 +275,19 @@ docs/images/                     README screenshots
 
 ## Supported architectures
 
-- **x86_64** — primary; both image variants build and boot end-to-end, both Live ISOs build and boot in QEMU.
+- **x86_64** — primary target for the live ISO and QEMU installation tests.
 - **aarch64** — wired in `project.conf` `go-arch`, experimental still under development
 - **riscv64** — experimental, wired, experimental still under development
 
 ## CI & releases
 
-`.github/workflows/build.yml` builds all four images (`cosmic`, `cosmic-nvidia`, `cosmic-gaming`, `cosmic-nvidia-gaming`) in a matrix on every push to `main`, weekly on Monday 08:00 UTC, and on `v*` tags. The gaming axis is a BST project option (`-o gaming true` via `COSMIC_GAMING`) on the same element paths, so the matrix just toggles `gaming` per row and derives an `image` identity used for tags, cache keys, and log artifacts. PRs build only when authored by the `auto/track-*` source-bump bot or labelled `build` (saves runner minutes). Each successful run publishes:
+Every PR runs lightweight validation. Add `build` to a trusted same-repository PR to queue the four image variants. The standard and gaming builds run **one at a time** on the shared Bluefin executor. A bot comment lists the tested `:pr-N` images and, when the installer or live media changed, downloadable ISOs. Return to `:nightly` before the PR closes. PR previews never enter the release pipeline.
 
-- **OCI image** to `ghcr.io/razorfinos-org/<image>:{nightly,vX.Y.Z}` (and `:pr-N` for PR builds), one package per variant, squashed with `podman build --squash-all`.
-- **Cosign signature** + certificate (keyless, OIDC-bound). Verify with:
-  ```sh
-  cosign verify ghcr.io/razorfinos-org/cosmic:nightly \
-      --certificate-identity-regexp='https://github.com/razorfinos-org/cosmic-build-meta/.*' \
-      --certificate-oidc-issuer='https://token.actions.githubusercontent.com'
-  ```
-- **SLSA build-provenance** attestation (Sigstore), verifiable via `cosign verify-attestation`.
+On `main`, `publish.yml` exports the completed CAS artifacts, signs and attests their digests, and moves `nightly` only after both standard and gaming installation gates pass. `daily-iso.yml` produces downloads from published images. `promote.yml` promotes or rolls back verified digests without rebuilding. See [CI and releases](docs/ci.md) for the queue, required checks, runner settings, storage, secrets and release run IDs.
 
-Live ISOs are built separately by `.github/workflows/iso.yml`, a `workflow_dispatch` that takes a variant (`cosmic` / `cosmic-nvidia` / `both`), a published image tag to bake in, and an optional release tag. It pulls the already-published bootc image, stages it as an offline install source (`just prep-install-source-from-image`), builds the ISO from that (`just build-iso-from-prepared-source`), and uploads it as a workflow artifact — plus a GitHub Release asset when a release tag is given — with `.sha256`, `.sig`, `.cert` sidecars from `cosign sign-blob`. Keeping ISO assembly out of `build.yml` means image publishing isn't blocked on it.
+`just track-gaming` refreshes both kernels and derives Gamescope gitlinks and Meson wraps from one tag. `just track-nvidia VERSION SHA256` updates the driver fields together and checks the download. `just validate` checks pin consistency and resolves the resulting graphs; it is not a substitute for building both NVIDIA kernel module sets.
 
-The BST cache is shared across runs via `actions/cache`, keyed on `runner.arch` × image × `run_id` with a per-image fallback prefix.
+Use `python3 scripts/channel.py verify cosmic nightly` with `skopeo`, `cosign` and authenticated `gh` to check a published digest. A signed container or checksum does not establish UEFI Secure Boot support.
 
 ## Credits
 
@@ -285,4 +295,4 @@ The bootc/OCI pipeline is heavily inspired by [gnome-build-meta](https://gitlab.
 
 The cargo2 source plugin is forked from [buildstream-plugins-community](https://gitlab.com/buildstream/buildstream-plugins-community) with git-submodule support added locally.
 
-[cosmonaut-installer](https://github.com/razorfinos-org/cosmonaut-installer) provides the Live ISO's installer GUI: a libcosmic frontend driving a privileged Rust install engine over DBus. The engine's `bootc install to-filesystem` invocation is patterned on [tuna-os/fisherman](https://github.com/tuna-os/fisherman) (which we used via the tuna-installer Flatpak before — credit there for the recipe shape).
+The CI workflow, CAS configuration and PR preview tooling adapt [Dakota's CI](https://github.com/projectbluefin/dakota/tree/6fa94a3d92def77aed4399b71bed0a1d50131c0c/.github/workflows) (see `files/live-iso/LICENSE.dakota`). The live image builder, migration daemon and VM harness adapt [Dakota](https://github.com/projectbluefin/dakota) (`ac18d90f`; see `files/live-iso/LICENSE.dakota`). The standalone client retains the original libcosmic revision and the `dev.cosmonaut.Installer1` D-Bus interface. It does not fetch or compile the former installer workspace.

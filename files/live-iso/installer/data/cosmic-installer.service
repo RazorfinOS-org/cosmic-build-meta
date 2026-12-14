@@ -1,0 +1,18 @@
+[Unit]
+Description=COSMIC install daemon
+ConditionKernelCommandLine=cosmic.live
+After=dbus.service
+
+[Service]
+Type=dbus
+BusName=dev.cosmonaut.Installer1
+RuntimeDirectory=cosmic-installer
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=restart
+ExecStart=/usr/bin/python3 -B /var/opt/cosmic-installer/daemon.py
+# It keeps the outcome and the recovery key in /run, so a restart loses
+# neither. It exits cleanly once the user has acknowledged the install.
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

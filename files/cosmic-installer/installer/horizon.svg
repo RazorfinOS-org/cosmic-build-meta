@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 200" width="520" height="200">
+  <!-- A little observatory on the night side of a moon. The three inks are
+       substituted from the COSMIC theme before the artwork is rasterized. -->
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#SKY"/><stop offset=".46" stop-color="#DAWN"/>
+      <stop offset=".82" stop-color="#ACCENT"/><stop offset="1" stop-color="#ffca93"/>
+    </linearGradient>
+    <linearGradient id="globe" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#ffe2a0"/><stop offset=".43" stop-color="#ff9976"/>
+      <stop offset=".86" stop-color="#ca5b78"/><stop offset="1" stop-color="#784568"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".9" y2=".3">
+      <stop stop-color="#fff1bd"/><stop offset="1" stop-color="#fff1bd" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="hill" x2=".8" y2="1">
+      <stop stop-color="#315069"/><stop offset="1" stop-color="#141e34"/>
+    </linearGradient>
+    <path id="island" d="M42 160 Q62 144 97 136 C118 61 173 26 247 30 C323 -14 405 46 421 116 L480 159 Q445 173 400 175 Q330 199 201 185 L136 180Z"/>
+    <clipPath id="horizon"><use href="#island"/></clipPath>
+    <clipPath id="planet"><circle cx="206" cy="82" r="54"/></clipPath>
+    <path id="star" d="M0 -7 Q.7 -1 5 0 Q.7 1 0 7 Q-.7 1 -5 0 Q-.7 -1 0 -7"/>
+  </defs>
+  <use href="#island" fill="url(#sky)"/>
+  <g fill="#fff">
+    <use href="#star" x="301" y="46"/><use href="#star" x="134" y="88"/>
+    <circle cx="262" cy="50" r="1"/><circle cx="270" cy="79" r="1.2"/><circle cx="307" cy="27" r="1"/>
+    <circle cx="345" cy="49" r="1.4"/><circle cx="368" cy="65" r="1"/><circle cx="321" cy="85" r="1"/>
+    <circle cx="254" cy="103" r="1"/><circle cx="296" cy="94" r="1.4"/><circle cx="379" cy="86" r="1.5"/>
+    <path d="M333 70l45 -16 -40 17z" opacity=".7"/>
+  </g>
+  <g opacity="#TRAIL" fill="#fff1bd">
+    <path d="M282 64l61 -25 -54 24zM372 87l48 -17 -43 17zM70 79l65 -26 -60 26z"/>
+    <use href="#star" x="283" y="64"/><use href="#star" x="372" y="87"/><use href="#star" x="70" y="79"/>
+  </g>
+  <g fill="#INK">
+    <use href="#star" x="87" y="93"/><use href="#star" x="416" y="58"/>
+    <circle cx="72" cy="124" r="1.7"/><circle cx="100" cy="83" r="1.3"/>
+    <circle cx="142" cy="28" r="1.7"/><circle cx="446" cy="83" r="1.5"/>
+  </g>
+  <g fill="#ACCENT"><circle cx="119" cy="47" r="5"/><circle cx="439" cy="109" r="7"/></g>
+  <g transform="rotate(-18 206 82)">
+    <ellipse cx="206" cy="82" rx="107" ry="14" fill="none" stroke="#ffe3ae" stroke-width="4"/>
+    <circle cx="206" cy="82" r="54" fill="url(#globe)"/>
+    <g clip-path="url(#planet)">
+      <path fill="#ffe3ae" opacity=".45" d="M154 42h93v9h-93zM150 66h55q5 3 0 6h-55zM217 66h50v4h-50z"/>
+      <path d="M145 85h122v8H145zM157 105h47q4 2 0 4h-47z" fill="#a74266" opacity=".34"/>
+      <circle cx="209" cy="84" r="54" stroke="url(#rim)" stroke-width="5" fill="none"/>
+    </g>
+    <path d="M99 82a107 14 0 0 0 214 0" stroke="#fff3ca" stroke-width="4" fill="none"/>
+    <path d="M92 82a114 20 0 0 0 228 0" stroke="#ffe3ae" stroke-width="1" fill="none"/>
+  </g>
+  <g clip-path="url(#horizon)">
+    <path fill="#55839a" d="M19 180l86 -65 22 16 24 -11 56 26 65 -22 10 6 34 -13 47 11 48 -35 78 55v59H19z"/>
+    <path fill="#ffe8d3" d="M104 116l11 16 -10 -5 -10 4zM411 93l-6 13 -14 5zM271 124l-10 8 -13 1z"/>
+    <path fill="#385576" d="M86 146l98 -19 40 21 42 -11 37 7 81 -16 27 -18 41 36v52H56z"/>
+    <path fill="#ACCENT" d="M95 148h306l-110 34H132z"/>
+    <path stroke="#fff1ce" stroke-width="2" d="M185 151h38m-21 4h38m-57 4h42m-16 6h24"/>
+    <path fill="url(#hill)" d="M30 134l51 -19 62 29 42 11 44 25 56 22H30zM174 194l72 -32 46 -11 24 -21 38 -5 22 4 47 -16 63 29v66H174z"/>
+    <path fill="#10192c" d="M27 149l57 -12 69 31 33 5 56 15 56 -25 47 -9 45 -5 58 -31 39 18v70H25z"/>
+  </g>
+  <g transform="translate(329 84)">
+    <path fill="#10192c" d="M-5 46V25h41v20zM-8 23a24 24 0 0 1 48 0z"/>
+    <path fill="#ACCENT" d="M-8 23a24 24 0 0 1 24 -24Q1 5 0 23zM-4 26h10v18l-10 1z"/>
+    <path stroke="#ffce91" stroke-width="3" d="M10 34h5m4 0h5"/>
+    <path stroke="#10192c" stroke-width="8" d="M5 12L-13 -6"/><path stroke="#10192c" stroke-width="4" d="M-19 -2l10 -10"/>
+  </g>
+  <g fill="#ACCENT"><use href="#star" x="39" y="142"/><use href="#star" x="476" y="128"/></g>
+  <path stroke="#INK" opacity=".42" stroke-linecap="round" stroke-width="2" d="M15 160h55m360 0h75m-42 7h26m-445 0h22"/>
+</svg>

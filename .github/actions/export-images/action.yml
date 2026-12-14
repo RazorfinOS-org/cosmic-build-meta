@@ -1,0 +1,131 @@
+name: Export one COSMIC kernel family
+description: Fetch the two existing OCI artifacts, restore ownership, chunk, lint and publish their digests.
+inputs:
+  gaming:
+    description: BuildStream gaming option
+    required: true
+  pool:
+    description: Signing runner pool
+    default: ''
+  revision:
+    description: Full PR head or main commit
+    required: true
+  tag:
+    description: Temporary PR tag or immutable main candidate tag
+    required: true
+  cas-cert:
+    description: Bluefin CAS client certificate
+    required: true
+  cas-key:
+    description: Bluefin CAS client key
+    required: true
+  token:
+    description: Job token for GHCR
+    required: true
+outputs:
+  base-digest:
+    description: Published Mesa digest
+    value: ${{ steps.export.outputs.cosmic }}
+  nvidia-digest:
+    description: Published NVIDIA digest
+    value: ${{ steps.export.outputs.cosmic-nvidia }}
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-runner
+      with:
+        pool: ${{ inputs.pool }}
+    - uses: ./.github/actions/generate-bst-ci-config
+      env:
+        CASD_CLIENT_CERT: ${{ inputs.cas-cert }}
+        CASD_CLIENT_KEY: ${{ inputs.cas-key }}
+      with:
+        enable-remote-execution: 'false'
+        enable-push: 'false'
+    - name: Export both variants from the shared cache without compiling
+      shell: bash
+      env:
+        COSMIC_GAMING: ${{ inputs.gaming }}
+        COSMIC_IMAGE_TAG: ${{ inputs.tag }}
+        BST_FLAGS: --no-interactive --config /src/buildstream-ci.conf
+      run: |
+        set -euo pipefail
+        for variant in cosmic cosmic-nvidia; do
+          if just bst artifact pull --deps none "oci/$variant/image.bst" && just load-image-variant "$variant"; then
+            touch "$RUNNER_TEMP/loaded-$variant"
+          else
+            echo "::error::Missing or unusable $variant artifact"
+          fi
+          rm -rf "build/oci-image-$(just _effective-image "$variant")"
+        done
+    - if: always()
+      shell: bash
+      run: rm -f client.key client.crt
+    - name: Restore ownership, chunk and lint each available image
+      shell: bash
+      env:
+        COSMIC_GAMING: ${{ inputs.gaming }}
+        COSMIC_IMAGE_TAG: ${{ inputs.tag }}
+        OCI_IMAGE_REVISION: ${{ inputs.revision }}
+      run: |
+        set -euo pipefail
+        if ! command -v setfattr >/dev/null; then
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends attr
+        fi
+        for variant in cosmic cosmic-nvidia; do
+          [[ -f $RUNNER_TEMP/loaded-$variant ]] || continue
+          ref=$(just _effective-ref "$variant")
+          if just chunk-variant "$variant" && sudo podman run --rm --pull=never --privileged "$ref" bootc container lint; then
+            touch "$RUNNER_TEMP/ready-$variant"
+          else
+            echo "::error::Chunk or bootc lint failed for $ref"
+          fi
+          rm -rf "build/chunked-$(just _effective-image "$variant")"
+        done
+    - name: Push only the expected tags and retain digest receipts
+      id: export
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        COSMIC_GAMING: ${{ inputs.gaming }}
+        COSMIC_IMAGE_TAG: ${{ inputs.tag }}
+        OCI_IMAGE_REVISION: ${{ inputs.revision }}
+        PR: ${{ github.event.pull_request.number }}
+      run: |
+        set -euo pipefail
+        [[ $OCI_IMAGE_REVISION =~ ^[0-9a-f]{40}$ ]]
+        if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+          [[ $PR =~ ^[0-9]+$ && $COSMIC_IMAGE_TAG == "pr-$PR" ]]
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -e --arg sha "$OCI_IMAGE_REVISION" --arg repo "$GITHUB_REPOSITORY" '
+            .state == "open" and .base.ref == "main" and .head.sha == $sha and
+            .head.repo.full_name == $repo and any(.labels[]; .name == "build")' >/dev/null
+        else
+          [[ $GITHUB_REF == refs/heads/main && $OCI_IMAGE_REVISION == "$GITHUB_SHA" ]]
+          [[ $COSMIC_IMAGE_TAG == "sha-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" ]]
+        fi
+        auth="$RUNNER_TEMP/ghcr-push.json"
+        trap 'rm -f "$auth"' EXIT
+        echo "$GH_TOKEN" | skopeo login --authfile "$auth" ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        mkdir -p receipts
+        pushed=0
+        for variant in cosmic cosmic-nvidia; do
+          [[ -f $RUNNER_TEMP/ready-$variant ]] || continue
+          image=$(just _effective-image "$variant")
+          ref="ghcr.io/razorfinos-org/$image:$COSMIC_IMAGE_TAG"
+          file="$RUNNER_TEMP/$variant.digest"
+          if ! sudo podman push --authfile "$auth" --compression-format=zstd --retry=3 --digestfile "$file" "$ref"; then
+            echo "::error::Failed to push $ref"
+            continue
+          fi
+          digest=$(<"$file")
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+          skopeo inspect --authfile "$auth" --no-tags "docker://$ref" | jq -e --arg sha "$OCI_IMAGE_REVISION" --arg digest "$digest" \
+            '.Digest == $digest and .Labels["org.opencontainers.image.revision"] == $sha' >/dev/null
+          jq -n --arg image "$image" --arg digest "$digest" --arg sha "$OCI_IMAGE_REVISION" \
+            '{image:$image,digest:$digest,sha:$sha}' > "receipts/$image.json"
+          echo "$variant=$digest" >> "$GITHUB_OUTPUT"
+          echo "- $ref @ $digest" >> "$GITHUB_STEP_SUMMARY"
+          pushed=$((pushed + 1))
+        done
+        test "$pushed" -eq 2
