@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ISO_PATHS = re.compile(
     r'(elements/(iso/|oci/initramfs|oci/integration/cosmic-greeter|core/cosmic-initial-setup|cosmic-deps/(bootc|storage))'
     r'|files/(cosmic-installer/|live-iso/|initramfs/|oci/(greetd|install-config)/)'
-    r'|patches/(btrfs-progs|installer)/|include/cosmonaut-workspace\.yml$'
+    r'|patches/(btrfs-progs|installer)/'
     r'|scripts/(iso_install_guest|iso_install_test|iso_smoke_boot|live_iso|pr_test)\.py$)')
 TOOLS = {'skopeo': 'skopeo', 'qemu-system-x86': 'qemu-system-x86_64', 'swtpm': 'swtpm',
          'acl': 'setfacl', 'ovmf': '/usr/share/OVMF/OVMF_CODE_4M.fd'}

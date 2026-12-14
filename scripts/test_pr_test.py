@@ -18,8 +18,9 @@ TAG = 'pr-70'
 
 
 class Preview(unittest.TestCase):
-    def test_cosmic_and_dakota_media_inputs(self):
-        for path in ('files/cosmic-installer/installer/view.rs', 'elements/iso/client.bst',
+    def test_live_media_inputs(self):
+        for path in ('files/cosmic-installer/Cargo.toml', 'files/cosmic-installer/Cargo.lock',
+                     'files/cosmic-installer/installer/view.rs', 'elements/iso/client.bst',
                      'patches/btrfs-progs/tool.patch', 'files/live-iso/installer/daemon.py',
                      'files/initramfs/run-module.sh', 'scripts/iso_smoke_boot.py', 'scripts/pr_test.py'):
             self.assertTrue(pr.iso_changed(['README.md', path]), path)

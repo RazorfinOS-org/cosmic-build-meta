@@ -46,9 +46,8 @@ def main(workspace):
         service = Fixture(bus, loop)
         # Run the fake worker synchronously: no real thread, no timing assumptions.
         with patch.object(daemon, 'threading', SimpleNamespace(Thread=GLibWorker)):
-            test = subprocess.Popen(['cargo', 'test', '--frozen', '-p', 'cosmonaut-installer',
-                                     '--features', 'libcosmic/a11y,libcosmic/dbus-config,libcosmic/multi-window',
-                                     '--bin', 'cosmic-install', '--', '--ignored', '--exact',
+            test = subprocess.Popen(['cargo', 'test', '--frozen', '--bin', 'cosmic-install',
+                                     '--', '--ignored', '--exact',
                                      'installer_protocol'], cwd=workspace)
 
             def finished():
