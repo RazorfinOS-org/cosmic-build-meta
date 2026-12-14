@@ -45,9 +45,6 @@ def check(elements, sync=False):
         repos = re.findall(r'^ +image-repo: (\S+)$', image, re.M)
         if repos != [variant, variant + '-gaming'] or 'ghcr.io/razorfinos-org/%{image-repo}:nightly' not in image:
             raise ValueError(f'wrong update repository for {variant}')
-    for legacy in (elements / 'installer').glob('live-image-*.bst'):
-        if any('systemd.debug_shell' in line.split('#')[0] for line in legacy.read_text().splitlines()):
-            raise ValueError(f'debug shell enabled in {legacy}')
     if updated != gaming:
         path.write_text(updated)
 

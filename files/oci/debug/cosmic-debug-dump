@@ -2,7 +2,7 @@
 # cosmic-debug-dump -- one-shot diagnostic for "cosmic-comp can't get DRM
 # master / desktop is at 1 fps" failures on the COSMIC bootc/live image.
 #
-# Run from a debug shell (systemd.debug_shell=tty3 or live env serial).
+# Run from a terminal in the affected session or a developer console.
 # Writes the dump to a log file AND prints to stdout, so the user can
 # photo the screen or `cat` the log. Never fails -- each section is
 # wrapped so a missing command/file in a stripped env doesn't kill the
@@ -19,10 +19,8 @@
 # you are comfortable sharing.
 #
 # Persistence:
-#   - Live ISO: /tmp AND /var/log are both tmpfs (systemd.volatile=overlay),
-#     so the default /tmp path is lost on reboot. To survive: pass a path
-#     under /run/media/<user>/<label>/ after mounting a USB stick, OR photo
-#     the screen.
+#   - Live ISO: session writes live on zram until migration. Save logs to
+#     external storage before rebooting an uninstalled live session.
 #   - Deployed install: /tmp is tmpfs but /var/log is persistent btrfs.
 #     This script ALSO drops a copy at /var/log/cosmic/cosmic-debug-<ts>.log
 #     if that directory is writable. The summary at the end prints every
@@ -203,7 +201,7 @@ for p in /proc/[0-9]*; do
     comm="$(cat "$p/comm" 2>/dev/null)"
     cmd="$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)"
     case "$comm:$cmd" in
-        *cosmic-comp*|*cosmic-session*|*start-cosmic*|*cosmic-live-session-wrapper*|*systemd-cat*) ;;
+        *cosmic-comp*|*cosmic-session*|*start-cosmic*|*cosmic-initial-setup*|*systemd-cat*) ;;
         *) continue ;;
     esac
     echo "--- pid ${p#/proc/} comm=$comm cmd=$cmd ---"
@@ -213,13 +211,16 @@ for p in /proc/[0-9]*; do
     echo
  done
 
-section "live wrapper on disk"
-run grep -nE 'LIBSEAT|XDG_SESSION|cosmic-session|cosmic-comp|start-cosmic|systemd-cat|cosmic-live-session-env' /usr/local/bin/cosmic-live-session-wrapper
-run grep -nE 'initial_session|default_session|command|user' /etc/greetd/config.toml
+section "greetd session configuration"
+for config in /etc/greetd/{config,live,setup}.toml; do
+    if [ -f "$config" ]; then
+        run grep -nE 'initial_session|default_session|command|user' "$config"
+    fi
+done
 run grep -nE '^(auth|account|password|session)|pam_systemd|system-auth|pam' /etc/pam.d/greetd /etc/pam.d/system-auth 2>/dev/null
 
-section "cosmic-live-session wrapper environment journal"
-journalctl -b -t cosmic-live-session-env --no-pager 2>&1 | tail -120
+section "live installer and setup handoff"
+journalctl -b -u cosmic-installer.service -u cosmic-setup.service --no-pager -n 120 2>&1
 
 section "/dev/dri contents + permissions"
 run ls -la /dev/dri/
@@ -295,10 +296,7 @@ section "summary"
 echo "Primary log:    $LOG"
 echo "Size:           $(wc -c < "$LOG" 2>/dev/null || echo '?') bytes"
 
-# Try to drop a copy in /var/log/cosmic/ -- persistent on deployed installs
-# (btrfs root), still tmpfs on the live ISO (so the copy works but evaporates
-# on reboot, same as /tmp). Print the resulting path so the user knows
-# whether it's there.
+# /var/log is persistent once the live filesystem has migrated to disk.
 PERSIST="/var/log/cosmic/cosmic-debug-${TS}.log"
 if mkdir -p /var/log/cosmic 2>/dev/null && cp "$LOG" "$PERSIST" 2>/dev/null; then
     echo "Also copied to: $PERSIST"

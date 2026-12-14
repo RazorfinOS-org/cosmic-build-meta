@@ -389,6 +389,12 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(options[-2:], ["quiet", "composefs.digest=?v1-sha512-12:abc"])
         self.assertEqual(lines[6:], ["sort-key cosmic-live-1"])
 
+    def test_live_entries_reject_inherited_debug_shells(self) -> None:
+        for option in ('systemd.debug_shell', 'rd.systemd.debug-shell=ttyS1', 'quiet systemd.debug_shell=1'):
+            for basic in (False, True):
+                with self.subTest(option=option, basic=basic), self.assertRaisesRegex(ValueError, 'debug shell'):
+                    build.loader_entry('COSMIC', '51', 'EFI/Linux/b', 'abc', [option], basic_graphics=basic)
+
     def test_basic_graphics_entry_sorts_after_the_normal_one(self) -> None:
         normal = build.loader_entry("COSMIC", "51", "EFI/Linux/b", "abc", ["quiet"]).splitlines()
         basic = build.loader_entry("COSMIC", "51", "EFI/Linux/b", "abc", ["quiet"],

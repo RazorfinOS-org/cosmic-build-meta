@@ -166,6 +166,8 @@ def loader_entry(name: str, version: str, bootdir: str, image_id: str, arguments
     from taking the screen over (nomodeset), for computers whose desktop
     does not come up otherwise; the firmware's display does the drawing.
     """
+    if re.search(r"(?:^|\s)(?:rd\.)?systemd\.debug[-_]shell(?:=|\s|$)", " ".join(arguments)):
+        raise ValueError("Refusing to enable a debug shell on live media")
     masks = "".join(f" systemd.mask={unit}" for unit in LIVE_MASKS)
     title = f"{name} Live (basic graphics)" if basic_graphics else f"{name} Live"
     if basic_graphics:

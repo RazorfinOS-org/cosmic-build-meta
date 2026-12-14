@@ -45,14 +45,6 @@ chunk_max_layers := env_var_or_default("COSMIC_CHUNK_MAX_LAYERS", "120")
 bootable_image := env_var_or_default("COSMIC_BOOTABLE_IMAGE", "build/bootable.raw")
 bootable_size := env_var_or_default("COSMIC_BOOTABLE_SIZE", "30G")
 
-# Sparse target disk attached as a SECOND virtio drive to `boot-iso` /
-# `boot-iso-headless` so cosmonaut-installer has somewhere to install
-# onto. 60G default; sparse allocation means the file only consumes
-# blocks actually written by `bootc install to-filesystem` (~5-10G in
-# practice).
-install_target := env_var_or_default("COSMIC_INSTALL_TARGET", "build/install-target.raw")
-install_target_size := env_var_or_default("COSMIC_INSTALL_TARGET_SIZE", "60G")
-
 # QEMU knobs for `just boot-vm`. The bootc-installed image is UEFI-only
 # (systemd-boot lives on the EFI System Partition), so OVMF is mandatory.
 # Default firmware path is Fedora's; override on other distros.
@@ -84,24 +76,7 @@ bst *args:
     #!/usr/bin/env bash
     set -euo pipefail
     mkdir -p "${HOME}/.cache/buildstream" "${HOME}/.config/buildstream"
-    # Placeholder dirs for `kind: local` sources that are normally
-    # populated by host-side prep recipes (build-iso → prep-install-source).
-    # BST refuses to load an element whose `kind: local` path doesn't
-    # exist, so we keep the dirs around as empty stubs for `bst show` /
-    # `bst build` of unrelated elements. The real squashed OCI overwrites
-    # them when build-iso runs.
-    mkdir -p \
-        "{{justfile_directory()}}/build/install-source-cosmic" \
-        "{{justfile_directory()}}/build/install-source-cosmic-nvidia"
-    # Bump BST's CAS quota to 200G. Default is too small for our
-    # workload -- the live ISO artifact is ~25G (OCI image baked in,
-    # plus pre-deployed flatpak runtime, plus the COSMIC sysroot) and
-    # buildbox-casd's `merklize` step fails with "Insufficient storage
-    # quota" when ingesting it. The CAS lives at
-    # ~/.cache/buildstream/cas/ on the host (bind-mounted into the
-    # container below); the host has ~200G free, so 200G is safe.
-    # Adjust if you start hitting host disk pressure -- BST will LRU
-    # evict to stay under quota.
+    # Allow room for OCI artifacts and live media without replacing user settings.
     if [ ! -e "${HOME}/.config/buildstream/buildstream.conf" ]; then
         printf 'cache:\n  quota: 200G\n' > "${HOME}/.config/buildstream/buildstream.conf"
     fi
@@ -176,89 +151,6 @@ build-filesystem:
 show-image:
     just bst show oci/cosmic/image.bst
 
-# Removed: prefetch-installer-flatpak (and its build/installer-prebake/
-# output) was the host-side host-side stage that pre-deployed the
-# org.bootcinstaller.Installer Flatpak + GNOME 50 runtime into the live
-# ISO. With cosmonaut-installer (libcosmic, no Flatpak), no host-side
-# Flatpak prereq exists. Old recipe history available in git for
-# reference if anyone needs to bring tuna-installer back temporarily.
-# Squash the bootc OCI image (built by `just build` / `just build-variant`)
-# into a single layer and stage it at build/install-source-{{variant}}/
-# for `oci/{{variant}}/install-source.bst` to import into the live ISO.
-#
-# Why this exists outside BST: bootc 1.x's composefs backend reads layer
-# tarballs via splitstream, which chokes on multi-layer images with
-# "Unexpected EOF in splitstream" (same root cause `load-image` already
-# squashes around for the registry workflow). build-oci's output is 3
-# layers; `podman build --squash-all` collapses them. There is no
-# in-BST-sandbox equivalent today (podman/buildah don't run cleanly
-# inside an FDSDK build sandbox without significant cap juggling), so
-# this is a host-side prep step.
-#
-# `build-iso` always re-runs this so the staged dir tracks image.bst's
-# current artifact -- BST can't see this dir as an upstream of
-# install-source.bst, so don't skip it manually.
-[group('image')]
-prep-install-source variant="cosmic":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    stagedir="build/install-source-{{variant}}-staging"
-    outdir="build/install-source-{{variant}}"
-    rm -rf "$stagedir" "$outdir"
-    mkdir -p "$(dirname "$stagedir")"
-    # Build the bootc image first so the checkout always finds an artifact
-    # (no-op if already cached). build-iso is the entry point most callers
-    # reach this through, so a missing OCI cache should be self-healing.
-    just bst build oci/{{variant}}/image.bst
-    just bst artifact checkout --directory "$stagedir" oci/{{variant}}/image.bst
-    image_id=$(sudo podman pull -q "oci:$stagedir")
-    squash_tag="cosmic-build-meta/install-source-{{variant}}:latest"
-    printf 'FROM %s\n' "$image_id" | sudo podman build \
-        --pull=never \
-        --squash-all \
-        --security-opt label=type:unconfined_t \
-        -t "$squash_tag" \
-        -f - .
-    sudo podman save --format oci-dir -o "$outdir" "$squash_tag"
-    sudo chown -R "$(id -u):$(id -g)" "$outdir"
-    sudo podman rmi "$squash_tag" >/dev/null 2>&1 || true
-    sudo podman rmi "$image_id" >/dev/null 2>&1 || true
-    rm -rf "$stagedir"
-    echo "==> install-source staged at $outdir ($(du -sh "$outdir" | cut -f1))"
-
-# Stage the offline-install OCI bake from a published container image
-# instead of rebuilding oci/<variant>/image.bst locally. This is intended
-# for CI ISO dispatch runs: the main workflow publishes the squashed bootc
-# image, then this recipe pulls it and writes build/install-source-<variant>/
-# for oci/<variant>/install-source.bst to import into the live ISO.
-#
-# The pulled image is squashed again defensively so custom image refs with
-# multiple layers still work with bootc 1.x's splitstream limitations.
-[group('image')]
-prep-install-source-from-image variant="cosmic" image_ref="":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    ref="{{image_ref}}"
-    if [ -z "$ref" ]; then
-        ref="{{image_registry}}/$(just _effective-image {{variant}}):nightly"
-    fi
-    outdir="build/install-source-{{variant}}"
-    rm -rf "$outdir"
-    mkdir -p "$(dirname "$outdir")"
-    image_id=$(sudo podman pull -q "$ref")
-    squash_tag="cosmic-build-meta/install-source-{{variant}}:from-image"
-    printf 'FROM %s\n' "$image_id" | sudo podman build \
-        --pull=never \
-        --squash-all \
-        --security-opt label=type:unconfined_t \
-        -t "$squash_tag" \
-        -f - .
-    sudo podman save --format oci-dir -o "$outdir" "$squash_tag"
-    sudo chown -R "$(id -u):$(id -g)" "$outdir"
-    sudo podman rmi "$squash_tag" >/dev/null 2>&1 || true
-    sudo podman rmi "$image_id" >/dev/null 2>&1 || true
-    echo "==> install-source staged from $ref at $outdir ($(du -sh "$outdir" | cut -f1))"
-
 # Build the migrating live ISO from a local OCI graph or a skopeo source + update tag.
 [group('image')]
 [positional-arguments]
@@ -300,204 +192,6 @@ validate:
     python3 scripts/check_platform.py
     just bst show --deps all --format '%{name}' iso/live.bst oci/cosmic-nvidia/image.bst > /dev/null
     COSMIC_GAMING=true just bst show --deps all --format '%{name}' oci/cosmic/image.bst oci/cosmic-nvidia/image.bst > /dev/null
-
-# Legacy: Build the Live ISO via BST (kind: script element wrapping
-# systemd-repart --offline) and checkout the .iso artifact into
-# build/iso/ via reflink. Variant defaults to "cosmic"; pass
-# "cosmic-nvidia" for the NVIDIA flavour.
-#
-# Output: build/iso/cosmic-<variant>-stable-amd64.iso
-#
-# Runs `prep-install-source` first to refresh the squashed bootc OCI
-# baked into the live root for offline install (see that recipe for
-# rationale).
-#
-# `bst artifact checkout --hardlinks` hardlinks files out of CAS into
-# the staging directory, so a 4+ GB ISO appears in milliseconds without
-# a copy. Reflink-on-btrfs is BST's internal optimisation; the user-
-# facing flag is --hardlinks regardless of underlying filesystem.
-[group('image')]
-build-iso variant="cosmic":
-    just prep-install-source {{variant}}
-    just build-iso-from-prepared-source {{variant}}
-
-# Build the Live ISO using an already-populated
-# build/install-source-<variant>/ directory. Use this after
-# `prep-install-source-from-image` to avoid rebuilding the bootc OCI image
-# in ISO-only CI dispatch runs.
-[group('image')]
-build-iso-from-prepared-source variant="cosmic":
-    test -d "build/install-source-{{variant}}"
-    just bst build installer/live-image-{{variant}}.bst
-    mkdir -p build/iso
-    rm -rf "build/iso/{{variant}}.staging"
-    just bst artifact checkout --hardlinks \
-        --directory "build/iso/{{variant}}.staging" \
-        installer/live-image-{{variant}}.bst
-    mv "build/iso/{{variant}}.staging/live.iso" \
-       "build/iso/{{variant}}-stable-amd64.iso"
-    rmdir "build/iso/{{variant}}.staging"
-    ls -lh "build/iso/{{variant}}-stable-amd64.iso"
-
-# Boot a built ISO in QEMU/UEFI for smoke-testing the live env +
-# cosmonaut-installer flow. Requires KVM, edk2-ovmf, qemu-system-x86_64
-# on the host. Use `just build-iso <variant>` first.
-#
-# Attaches the .iso as a virtio block device, not -cdrom. The image is
-# a GPT disk image with an ESP (FDSDK 25.08's systemd-repart predates
-# --el-torito, so there's no ISO9660 boot catalog), so UEFI has to see
-# it as a hard disk to find the ESP and chainload BOOTX64.EFI. Same trick as
-# `boot-iso-headless`; same as `dd`-ing the image to a USB stick.
-#
-# The second serial socket is dormant unless a developer explicitly
-# adds systemd.debug_shell=ttyS1 in the VM's boot menu:
-#     socat - UNIX-CONNECT:build/iso-debug-shell-{{variant}}.sock
-[group('image')]
-boot-iso variant="cosmic":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    LOG="build/iso-console-{{variant}}.log"
-    DBGSHELL="build/iso-debug-shell-{{variant}}.sock"
-    MONITOR="build/iso-qemu-{{variant}}.sock"
-    : > "$LOG"
-    rm -f "$DBGSHELL" "$MONITOR"
-    if [ ! -f "{{install_target}}" ]; then
-        mkdir -p "$(dirname {{install_target}})"
-        fallocate -l "{{install_target_size}}" "{{install_target}}"
-        echo "==> Allocated {{install_target_size}} sparse target: {{install_target}}"
-    fi
-    echo "==> Console log:    tail -F ${LOG}"
-    echo "==> Debug shell:    socat - UNIX-CONNECT:${DBGSHELL}"
-    echo "==> QEMU monitor:   socat - UNIX-CONNECT:${MONITOR}"
-    echo "==> Install target: {{install_target}} ({{install_target_size}} sparse) -> /dev/vdb"
-    # COSMIC_TPM=1 attaches an emulated TPM2 via swtpm, so the live env
-    # sees /dev/tpm0 and cosmonaut-installer's daemon's TPM2 probe
-    # returns true. Required for testing TPM2-LUKS install variants.
-    # Requires `swtpm` on the host. State persists in build/swtpm-state/
-    # so a re-boot of the same install target sees the same TPM history.
-    TPM_FLAGS=""
-    if [ "${COSMIC_TPM:-}" = "1" ]; then
-        TPM_DIR="build/swtpm-state-{{variant}}"
-        TPM_SOCK="build/swtpm-{{variant}}.sock"
-        mkdir -p "$TPM_DIR"
-        pkill -f "swtpm.*${TPM_SOCK}" 2>/dev/null || true
-        sleep 0.2
-        rm -f "$TPM_SOCK"
-        swtpm socket --tpm2 --tpmstate "dir=$TPM_DIR" \
-            --ctrl "type=unixio,path=$TPM_SOCK" --daemon
-        TPM_FLAGS="-chardev socket,id=chrtpm,path=${TPM_SOCK} -tpmdev emulator,id=tpm0,chardev=chrtpm -device tpm-crb,tpmdev=tpm0"
-        echo "==> swtpm: TPM2 emulator at $TPM_SOCK (state: $TPM_DIR)"
-    fi
-    # Both -serial flags are mandatory: QEMU maps them in order to
-    # ttyS0, ttyS1. Without an explicit ttyS0 sink the dbgshell socket
-    # becomes ttyS0, which agetty (serial-getty@ttyS0, autoenabled by
-    # the `console=ttyS0` karg via systemd-getty-generator) already
-    # owns -- and systemd.debug_shell=ttyS1 has no device. Result:
-    # connecting the socket lands you at a `cosmic login:` prompt with
-    # no usable credentials. Sending ttyS0 to a file routes agetty's
-    # garbage there and frees ttyS1 for systemd-debug-shell.
-    # shellcheck disable=SC2086
-    qemu-system-x86_64 \
-        -m 32768 -accel kvm -cpu host -smp 4 \
-        -bios /usr/share/edk2/ovmf/OVMF_CODE.fd \
-        -drive "file=build/iso/{{variant}}-stable-amd64.iso,if=virtio,format=raw,readonly=on" \
-        -drive "file={{install_target}},if=virtio,format=raw" \
-        -device virtio-net-pci,netdev=net0 \
-        -netdev user,id=net0 \
-        $TPM_FLAGS \
-        -serial "file:${LOG}" \
-        -chardev "socket,id=dbgshell,path=${DBGSHELL},server=on,wait=off" \
-        -serial chardev:dbgshell \
-        -monitor "unix:${MONITOR},server,nowait"
-
-# Boot the ISO with no display, ttyS0 serial tee'd to THIS terminal +
-# build/iso-console-<variant>.log, optional ttyS1 on a UNIX socket.
-# For legacy smoke-tests, automated "did the boot reach
-# a known marker" checks, and live diagnosis from a remote/headless
-# host.
-#
-# Only if a developer explicitly enabled a debug shell in the guest:
-#     socat - UNIX-CONNECT:build/iso-debug-shell-<variant>.sock
-# (Then `journalctl -u greetd`, `systemctl status`, etc.)
-#
-# Default 300-second timeout; override with TIMEOUT_SECS=N. QEMU runs
-# in the background under a pidfile; on timeout we send SIGTERM, then
-# SIGKILL after a 5s grace period -- belt and braces against the prior
-# behaviour where `timeout` alone occasionally left an orphaned KVM
-# process behind.
-[group('image')]
-boot-iso-headless variant="cosmic":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    LOG="build/iso-console-{{variant}}.log"
-    PIDFILE="build/iso-qemu-{{variant}}.pid"
-    DBGSHELL="build/iso-debug-shell-{{variant}}.sock"
-    MONITOR="build/iso-qemu-{{variant}}.sock"
-    : > "$LOG"
-    rm -f "$DBGSHELL" "$MONITOR" "$PIDFILE"
-    if [ ! -f "{{install_target}}" ]; then
-        mkdir -p "$(dirname {{install_target}})"
-        fallocate -l "{{install_target_size}}" "{{install_target}}"
-        echo "==> Allocated {{install_target_size}} sparse target: {{install_target}}"
-    fi
-    echo "==> Console log:    tail -F ${LOG}"
-    echo "==> Debug shell:    socat - UNIX-CONNECT:${DBGSHELL}"
-    echo "==> QEMU monitor:   socat - UNIX-CONNECT:${MONITOR}"
-    echo "==> Install target: {{install_target}} -> /dev/vdb"
-    # COSMIC_TPM=1 attaches an emulated TPM2 via swtpm. See boot-iso for
-    # the same hook + rationale.
-    TPM_FLAGS=""
-    if [ "${COSMIC_TPM:-}" = "1" ]; then
-        TPM_DIR="build/swtpm-state-{{variant}}"
-        TPM_SOCK="build/swtpm-{{variant}}.sock"
-        mkdir -p "$TPM_DIR"
-        pkill -f "swtpm.*${TPM_SOCK}" 2>/dev/null || true
-        sleep 0.2
-        rm -f "$TPM_SOCK"
-        swtpm socket --tpm2 --tpmstate "dir=$TPM_DIR" \
-            --ctrl "type=unixio,path=$TPM_SOCK" --daemon
-        TPM_FLAGS="-chardev socket,id=chrtpm,path=${TPM_SOCK} -tpmdev emulator,id=tpm0,chardev=chrtpm -device tpm-crb,tpmdev=tpm0"
-        echo "==> swtpm: TPM2 emulator at $TPM_SOCK (state: $TPM_DIR)"
-    fi
-    # Attach the .iso as a virtio block device, not -cdrom -- hybrid
-    # GPT disk (no ISO9660 boot catalog yet; systemd-repart in FDSDK
-    # 25.08 predates --el-torito), so UEFI needs to see it as a hard
-    # disk to find the ESP and chainload BOOTX64.EFI.
-    # shellcheck disable=SC2086
-    qemu-system-x86_64 \
-        -m 32768 -accel kvm -cpu host -smp 4 \
-        -bios /usr/share/edk2/ovmf/OVMF_CODE.fd \
-        -drive "file=build/iso/{{variant}}-stable-amd64.iso,if=virtio,format=raw,readonly=on" \
-        -drive "file={{install_target}},if=virtio,format=raw" \
-        -device virtio-net-pci,netdev=net0 \
-        -netdev user,id=net0 \
-        $TPM_FLAGS \
-        -display none \
-        -serial "file:${LOG}" \
-        -chardev "socket,id=dbgshell,path=${DBGSHELL},server=on,wait=off" \
-        -serial chardev:dbgshell \
-        -monitor "unix:${MONITOR},server,nowait" \
-        -pidfile "$PIDFILE" \
-        -daemonize
-    QEMU_PID=$(cat "$PIDFILE")
-    echo "==> QEMU PID $QEMU_PID, waiting up to ${TIMEOUT_SECS:-300}s for boot to settle"
-    # Tail the serial log to this terminal so the user sees progress
-    # in real time. Kill the tail when QEMU exits or timeout hits.
-    tail -F "$LOG" 2>/dev/null &
-    TAIL_PID=$!
-    trap 'kill "$TAIL_PID" 2>/dev/null || true; kill -TERM "$QEMU_PID" 2>/dev/null || true; sleep 5; kill -KILL "$QEMU_PID" 2>/dev/null || true' EXIT
-    DEADLINE=$(( $(date +%s) + ${TIMEOUT_SECS:-300} ))
-    while kill -0 "$QEMU_PID" 2>/dev/null; do
-        if [ "$(date +%s)" -ge "$DEADLINE" ]; then
-            echo "==> Timeout reached, terminating QEMU"
-            break
-        fi
-        sleep 2
-    done
-    kill "$TAIL_PID" 2>/dev/null || true
-    echo
-    echo "==== boot markers (kernel/systemd) ===="
-    grep -aE 'Linux version|systemd\[1\]|Started|Reached target|FAIL|emergency|panic' "$LOG" | head -40 || true
 
 # Checkout the produced OCI image to ./build/oci-image (skopeo-loadable)
 [group('dev')]
@@ -693,7 +387,7 @@ sbom variant="cosmic":
         *) echo 'Expected cosmic or cosmic-nvidia' >&2; exit 2 ;;
     esac
     name=$(just _effective-image "$1")
-    mkdir -p build/install-source-{cosmic,cosmic-nvidia} "$HOME/.cache/buildstream" "$HOME/.cache/pip"
+    mkdir -p "$HOME/.cache/buildstream" "$HOME/.cache/pip"
     podman run --rm --privileged --device /dev/fuse --network=host \
         -v "$PWD:/src:rw" -w /src \
         -v "$HOME/.cache/buildstream:/root/.cache/buildstream:rw" \

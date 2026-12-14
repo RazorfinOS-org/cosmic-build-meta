@@ -163,8 +163,8 @@ config:
 
     # Keep the binary set narrow. nvidia-modprobe is installed separately
     # with setuid so non-root NVIDIA userspace can create auxiliary nodes.
-    # The OCI image replays this via fakecap; the Live ISO restores setuid
-    # in include/live-image-common.yml.
+    # The live ISO uses the same /usr as the OCI image, including the
+    # setuid mode restored via fakecap.
     for bin in nvidia-smi nvidia-debugdump \
                nvidia-persistenced nvidia-cuda-mps-control \
                nvidia-cuda-mps-server nvidia-bug-report.sh; do
