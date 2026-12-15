@@ -21,7 +21,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-osd.git
   track: master
-  ref: epoch-1.12.0-1-g8bd82f0ed66768fb0ccbef23073c3d893dde8ba4
+  ref: epoch-1.12.0-2-g064fdcecedcbdca7a62f17db405c7df5fd283a92
 - kind: cargo2
   url: "crates:"
   ref:

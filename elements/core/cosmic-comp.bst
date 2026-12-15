@@ -34,7 +34,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-comp.git
   track: master
-  ref: epoch-1.12.0-34-gb9f5100811a85276c185a78e47d1a31c59e2c4ed
+  ref: epoch-1.12.0-40-g51474e5ef4b72d00e6f43944dc3f2079eb11768e
 - kind: cargo2
   url: "crates:"
   ref:
