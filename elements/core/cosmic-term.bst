@@ -16,7 +16,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-term.git
   track: master
-  ref: epoch-1.12.0-2-g8fa75e1969875ba3b62dec815771bb8a6f39ed4f
+  ref: epoch-1.12.0-5-g4e62d6fd96a121a013521806bb7605a4a964bc18
 - kind: cargo2
   url: "crates:"
   ref:

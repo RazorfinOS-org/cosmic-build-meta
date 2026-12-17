@@ -34,7 +34,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-comp.git
   track: master
-  ref: epoch-1.12.0-40-g51474e5ef4b72d00e6f43944dc3f2079eb11768e
+  ref: epoch-1.12.0-51-g78c40659fbcda30382c51195f23d4e4f22528f72
 - kind: cargo2
   url: "crates:"
   ref:
@@ -554,6 +554,10 @@ sources:
     version: 1.2.1
     sha: 75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2
   - kind: registry
+    name: downcast-rs
+    version: 2.0.2
+    sha: 117240f60069e65410b3ae1bb213295bd828f707b5bec6596a1afc8793ce0cbc
+  - kind: registry
     name: dpi
     version: 0.1.2
     sha: d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76
@@ -839,8 +843,8 @@ sources:
     sha: 151665d9be52f9bb40fc7966565d39666f2d1e69233571b71b87791c7e0528b3
   - kind: registry
     name: glam
-    version: 0.33.12
-    sha: 37bfe73dc8ec21f54d181e5a60554327ec3f1c600c455a75ccbfc65d2106a6c4
+    version: 0.34.3
+    sha: 627003914c6057c9c8f0832ee4f870b5a4f599d0cfa83f4072675114860cd0ff
   - kind: registry
     name: glow
     version: 0.16.0
@@ -1984,10 +1988,10 @@ sources:
     version: 1.16.5
     sha: 149309498a5f7334b12ddae0cad8aba81ce785fe91755068867e017cf98fee46
   - kind: git
-    commit: 840be4e6db402d2c3d92e624955e805a68604454
+    commit: f97827540296ee82bba4b9b41df72f13a930aa0e
     repo: github:smithay/smithay.git
     query:
-      rev: 840be4e
+      rev: f978275
     name: smithay
     version: 0.7.0
   - kind: registry
@@ -2006,10 +2010,10 @@ sources:
     name: smithay-clipboard
     version: 0.8.0
   - kind: git
-    commit: 65115521c756f356a7bcac8f1eeb715817a4666f
+    commit: 6e541f86e2c0799681242df759b40ee6505dd5a6
     repo: github:Smithay/smithay-egui.git
     query:
-      rev: 6511552
+      rev: 6e541f8
     name: smithay-egui
     version: 0.2.0
   - kind: registry
@@ -2596,48 +2600,48 @@ sources:
     sha: 589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec
   - kind: registry
     name: winit
-    version: 0.31.0-beta.4
-    sha: 453408a9f608e14c92c6c1b5ef0193e1699aee3bfb17b48cc5423c6ec2ae1806
+    version: 0.31.0-beta.5
+    sha: c4938ff06c0263c48c176c3fae59b423eec860e4b69909748d6edca118208118
   - kind: registry
     name: winit-android
-    version: 0.31.0-beta.4
-    sha: d356e863a4adda4a0309e34a0cafbb9dd57be61cca7c7ae3de95a285938959cd
+    version: 0.31.0-beta.5
+    sha: f92811aba99b276b4ee7a6c72d22f6ee8b5de205eb4b8d2609c54c3b67f5ea24
   - kind: registry
     name: winit-appkit
-    version: 0.31.0-beta.4
-    sha: dd77d5b64db1abaf4ba11d08c1da69695f9c4fdc3ee19a543479872ef79e05c0
+    version: 0.31.0-beta.5
+    sha: 18e314ba9c98d8cea057d594fc207fe3cfd8690e62a12e47882933b4d6de86ff
   - kind: registry
     name: winit-common
-    version: 0.31.0-beta.4
-    sha: 93ef82b1146fc93e6f60755e851152d708ede1f845eb73e8fdefc3192458ccf5
+    version: 0.31.0-beta.5
+    sha: b41025a5bc0e9ccfbf5914007803522cd5a1d058c64861ef1837d31a406e61ed
   - kind: registry
     name: winit-core
-    version: 0.31.0-beta.4
-    sha: 74158ad0526ab0f1e850b89f63a4513f4fee9178ef72b408bfb37f30a429d62e
+    version: 0.31.0-beta.5
+    sha: e7b3c1dacf3fe98d1f23dee37818240febd024fb2b4e1f25317f5319ed9630bd
   - kind: registry
     name: winit-orbital
-    version: 0.31.0-beta.4
-    sha: 321adbc811d8b15f34f6d6ec49afaff4cbc06c3e807e56de8eda6ec9d3466151
+    version: 0.31.0-beta.5
+    sha: 6379f50261b52ac039577455f9438d1499650af09c9d1f3f8aee51b73a61008a
   - kind: registry
     name: winit-uikit
-    version: 0.31.0-beta.4
-    sha: ed4addb22374bc174e41143c22608ed125590962157bdcb02415377b41ef1b5a
+    version: 0.31.0-beta.5
+    sha: 1554fea33c5d684b4006d2648510e0e28b84fd9ca2bc3f98532d7270f337c88d
   - kind: registry
     name: winit-wayland
-    version: 0.31.0-beta.4
-    sha: 8352b11bc0d223a37bbbdb55d2250949917c313f3ee07a34da7d614d74fce69e
+    version: 0.31.0-beta.5
+    sha: f83fab1cac59c6d77f7bcbe5f5ec97d89f5bd9fcf3ad6fea1a05edc161a9328d
   - kind: registry
     name: winit-web
-    version: 0.31.0-beta.4
-    sha: 1c38d83a15b854abe625a3db8144ad9a5094899d9a0bc976b4edc4c233197563
+    version: 0.31.0-beta.5
+    sha: 6e4b899cd77c58dcb7045030b88b37f0c6bbae028f85a535a214b7778249d01f
   - kind: registry
     name: winit-win32
-    version: 0.31.0-beta.4
-    sha: cf3b2326760dad4a8fe721a8c8a40fd4f7efb338ef468f340794ea1efcd5261e
+    version: 0.31.0-beta.5
+    sha: 7c8924ba3b0511fd806238a77b92f01e634f35639f0a60d2077eb3cf588996da
   - kind: registry
     name: winit-x11
-    version: 0.31.0-beta.4
-    sha: eee2be0a6dce77b889b6f9040a349e8c2cea6c0c4257f0b61591d7e0d9a6dfaf
+    version: 0.31.0-beta.5
+    sha: 5c013e4f7f2bea71dac0a2267f0540135fd14311dded46c42d72b14a7d784049
   - kind: registry
     name: winnow
     version: 0.7.15
