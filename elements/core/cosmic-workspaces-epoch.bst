@@ -38,7 +38,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-workspaces-epoch.git
   track: master
-  ref: epoch-1.12.0-3-ga3549f5465c85353f969403780d90daccb8564e7
+  ref: epoch-1.12.0-5-g2d649141055844da53d8f76fe82b5bdf44b4517f
 - kind: cargo2
   url: "crates:"
   ref:

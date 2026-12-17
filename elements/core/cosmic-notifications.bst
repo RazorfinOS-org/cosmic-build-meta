@@ -18,7 +18,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-notifications.git
   track: master
-  ref: epoch-1.12.0-2-g101e9baa9249dceb61f2bbfd38060d64fbe69685
+  ref: epoch-1.12.0-3-ge96d61bbc50658816b6cf8a161ee2de15ba32634
 - kind: cargo2
   url: "crates:"
   ref:

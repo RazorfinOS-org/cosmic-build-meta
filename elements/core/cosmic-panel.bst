@@ -21,7 +21,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-panel.git
   track: master
-  ref: epoch-1.12.0-10-g5415a5ae4f9c7e3639706c04c8df9f35a0b30921
+  ref: epoch-1.12.0-12-g643d702a3f5b69f858d57efb2943d829f9c224cb
 - kind: cargo2
   url: "crates:"
   ref:

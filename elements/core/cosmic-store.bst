@@ -18,7 +18,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-store.git
   track: master
-  ref: epoch-1.12.0-5-g1fc9007216325d19fafa87037453e79ca25b3592
+  ref: epoch-1.12.0-6-g43f6d2f37cf8f3a8784eb58775d179fee3ff54fd
 - kind: cargo2
   url: "crates:"
   ref:
