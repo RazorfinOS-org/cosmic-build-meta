@@ -369,7 +369,7 @@ def main():
         parser.error('Expected a pinned registry digest')
     if hasattr(args, 'tag') and not PR_TAG.fullmatch(args.tag) and args.tag not in ('nightly', 'testing', 'stable'):
         parser.error('Unknown tag')
-    if getattr(args, 'name', '') and not re.fullmatch(r'[a-z0-9-]+\.iso', args.name):
+    if getattr(args, 'name', '') and not re.fullmatch(r'[a-z0-9_-]+\.iso', args.name):
         parser.error('Invalid ISO name')
     if args.function in (prepare, boot_disk) and os.environ.get('GITHUB_ACTIONS') != 'true':
         parser.error('Runner provisioning and loopback installation are CI only')

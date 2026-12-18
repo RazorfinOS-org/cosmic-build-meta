@@ -387,7 +387,7 @@ sbom variant="cosmic":
         *) echo 'Expected cosmic or cosmic-nvidia' >&2; exit 2 ;;
     esac
     name=$(just _effective-image "$1")
-    mkdir -p "$HOME/.cache/buildstream" "$HOME/.cache/pip"
+    mkdir -p build "$HOME/.cache/buildstream" "$HOME/.cache/pip"
     podman run --rm --privileged --device /dev/fuse --network=host \
         -v "$PWD:/src:rw" -w /src \
         -v "$HOME/.cache/buildstream:/root/.cache/buildstream:rw" \
