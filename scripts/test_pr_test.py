@@ -84,6 +84,22 @@ class Preview(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pr.delete_isos(argparse.Namespace(tag=tag))
 
+    @patch('pr_test.build_iso')
+    def test_build_iso_accepts_daily_filenames_but_not_paths(self, build):
+        argv = ['pr_test.py', 'build-iso', '--image', IMAGE, '--tag', 'nightly', '--digest', DIGEST,
+                '--logs', 'logs', '--out', 'out', '--name']
+        for name in ('cosmic-nightly-x86_64.iso', 'cosmic-gaming-nightly-x86_64.iso'):
+            with self.subTest(name=name), patch('sys.argv', argv + [name]):
+                pr.main()
+                self.assertEqual(build.call_args.args[0].name, name)
+        build.reset_mock()
+        for name in ('../cosmic.iso', '/tmp/cosmic.iso', 'cosmic.iso.json'):
+            with self.subTest(name=name), patch('sys.argv', argv + [name]), patch('sys.stderr'):
+                with self.assertRaises(SystemExit) as error:
+                    pr.main()
+                self.assertEqual(error.exception.code, 2)
+        build.assert_not_called()
+
     def test_rotation_only_moves_the_requested_family_and_channel(self):
         latest = 'cosmic-nightly-x86_64.iso'
         backup = 'cosmic-nightly-x86_64-backup-1.iso'

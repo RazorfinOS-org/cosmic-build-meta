@@ -69,6 +69,19 @@ class Config(unittest.TestCase):
         self.assertFalse((self.root / 'env').exists())
 
 
+class Publication(unittest.TestCase):
+    def test_sbom_creates_output_directory_on_clean_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'Justfile').write_bytes((ROOT / 'Justfile').read_bytes())
+            # Stand in for the container writing to the bind-mounted checkout.
+            podman = root / 'podman'
+            podman.write_text("#!/bin/sh\necho '{\"packages\":[{}]}' > build/cosmic.spdx.json\n")
+            podman.chmod(0o755)
+            env = dict(HOME=tmp, PATH=f"{tmp}:{os.environ['PATH']}", GIT_DIR=str(ROOT / '.git'))
+            subprocess.run(['just', 'sbom', 'cosmic'], cwd=root, env=env, check=True, stdout=subprocess.PIPE)
+
+
 class Gate(unittest.TestCase):
     def test_only_a_requested_same_repository_build_is_required(self):
         workflow = (ROOT / '.github/workflows/build.yml').read_text()
