@@ -6,7 +6,8 @@ usage: iso_smoke_boot.py IMAGE [--media usb|cd|disk] [--timeout SECONDS] [--log 
 The image is started under UEFI with Secure Boot off: a live ISO the way a
 USB stick boots (a read-only disk with a partition table) or as an optical
 disc, an installed disk image as a plain disk (it is not written to). The
-guest has no network.
+guest has no network. If the firmware never starts a boot entry, the VM itself
+hung before it read the image, so that boot is tried once more.
 
 The guest reports on the serial port, through units handed to systemd as
 credentials (the image is not changed, and its kernel command line has no
@@ -42,6 +43,8 @@ PASSED = f"{PREFIX} display manager is running"
 EMERGENCY = f"{PREFIX} emergency mode"
 FAILED_UNITS = f"{PREFIX} failed units"
 END = f"{PREFIX} end"
+# OVMF writes this to the serial port when it hands over to a boot entry.
+FIRMWARE_STARTED = "BdsDxe: starting"
 
 # systemd-debug-generator turns these credentials into units and drop-ins.
 LIVE_CHECKS = """ExecStartPre=/usr/bin/pgrep -u live -x cosmic-install
@@ -185,6 +188,18 @@ def prepare_kvm() -> None:
 
 def boot(image: Path, media: str, timeout: int, log: Path | None,
          extra: list[str] | None = None, items: dict[str, str] | None = None) -> int:
+    status, console = boot_once(image, media, timeout, log, extra, items)
+    if status and FIRMWARE_STARTED not in console:
+        print(f"::warning::{image.name} ({media}): the firmware started no boot entry; trying once more")
+        if log and log.exists():
+            log.replace(log.with_name(f"{log.stem}-no-firmware{log.suffix}"))
+        status, _ = boot_once(image, media, timeout, log, extra, items)
+    return status
+
+
+def boot_once(image: Path, media: str, timeout: int, log: Path | None,
+              extra: list[str] | None = None, items: dict[str, str] | None = None) -> tuple[int, str]:
+    """Boot one VM. Returns the exit status and the serial console."""
     code, variables_template = firmware()
     with tempfile.TemporaryDirectory() as tmp:
         variables = Path(tmp) / "vars.fd"
@@ -228,9 +243,9 @@ def boot(image: Path, media: str, timeout: int, log: Path | None,
         if result:
             print(console[-3000:], file=sys.stderr)
             print(f"FAIL ({media}): {result}", file=sys.stderr)
-            return 1
+            return 1, console
         print(f"PASS ({media}): desktop after {elapsed} seconds")
-        return 0
+        return 0, console
 
 
 if __name__ == "__main__":
