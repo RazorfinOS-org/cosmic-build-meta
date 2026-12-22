@@ -120,3 +120,22 @@ class Preview(unittest.TestCase):
         smoke.prepare_kvm()
         self.assertEqual(opened.call_count, 2)
         run.assert_called_once_with(['sudo', '-n', 'setfacl', '-m', f'u:{os.getuid()}:rw', '/dev/kvm'], check=True)
+
+    def boot(self, *attempts):
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch('iso_smoke_boot.boot_once', side_effect=attempts) as once):
+            log = Path(tmp) / 'cd.log'
+            log.write_text('first')
+            status = smoke.boot(Path('x.iso'), 'cd', 300, log)
+            return status, once.call_count, sorted(path.name for path in Path(tmp).iterdir())
+
+    def test_vm_that_hung_in_the_firmware_is_tried_once_more(self):
+        started = f'{smoke.FIRMWARE_STARTED} Boot0002\n'
+        silent = (1, '\x1b[2J\x1b[001;001H')
+        self.assertEqual(self.boot(silent, (0, started)), (0, 2, ['cd-no-firmware.log']))
+        self.assertEqual(self.boot(silent, silent)[:2], (1, 2))
+
+    def test_image_that_started_and_failed_is_not_retried(self):
+        started = f'{smoke.FIRMWARE_STARTED} Boot0002\n'
+        self.assertEqual(self.boot((1, started)), (1, 1, ['cd.log']))
+        self.assertEqual(self.boot((1, started + smoke.EMERGENCY))[:2], (1, 1))
