@@ -18,6 +18,8 @@ build-depends:
 - freedesktop-sdk.bst:components/linux.bst
 # Kernel objtool dependency.
 - freedesktop-sdk.bst:components/xxhash.bst
+# Modules install compressed.
+- freedesktop-sdk.bst:components/zstd.bst
 
 depends:
 # Module goes in /usr/lib/modules/<kver>/extra/. Co-versioning is
