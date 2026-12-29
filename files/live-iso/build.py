@@ -55,7 +55,7 @@ LIVE_MASKS = [
     "cosmic-swapfile-init.service", "var-swap-swapfile.swap",
     "flatpak-preinstall.service", "brew-setup.service",
     "brew-preinstall.service", "brew-preinstall.path",
-    "bootc-fetch-apply-updates.timer", "boot.automount",
+    "cosmic-os-update.timer", "bootc-fetch-apply-updates.timer", "boot.automount",
     # logind must not start an automatic getty when greetd switches to setup.
     "getty@tty2.service", "autovt@tty2.service",
     "efi.automount", "systemd-boot-random-seed.service",

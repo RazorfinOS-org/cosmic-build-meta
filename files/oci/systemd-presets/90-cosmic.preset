@@ -36,12 +36,17 @@ enable accounts-daemon.service
 # cosmic-comp foreground boost). See cosmic-deps/power.bst.
 enable com.system76.PowerDaemon.service
 enable com.system76.Scheduler.service
-enable bootc-fetch-apply-updates.timer
+enable cosmic-os-update.timer
+# Never runs on composefs boots; see oci/integration/os-updates.bst.
+disable bootc-fetch-apply-updates.timer
 
 # mDNS / DNS-SD: `ssh hostname.local`, network printer discovery,
 # Bonjour-style service browse. Socket-activated; no idle cost.
 enable avahi-daemon.socket
 enable avahi-daemon.service
+
+# Legacy LPD server; it listens on TCP 515. IPP uses cups.socket.
+disable cups-lpd.socket
 
 # Maintenance timers
 #

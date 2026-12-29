@@ -4,13 +4,10 @@ Documentation=man:flatpak-update(1)
 After=network-online.target flathub-remote-add.service
 Wants=network-online.target
 ConditionPathExists=/usr/bin/flatpak
-# Skip on metered connections (NetworkManager exposes the property
-# via D-Bus). Mirrors ublue-os-update-services. `nm-online -m` would
-# be cleaner but isn't in 1.x; the busctl call is portable.
-ExecCondition=/bin/sh -c 'test "$(busctl --system get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager Metered 2>/dev/null | awk "{print $2}")" != "1"'
 
 [Service]
 Type=oneshot
+ExecCondition=/usr/libexec/cosmic/network-unmetered
 RemainAfterExit=no
 # `update --or-update` would be ideal but isn't a flag yet; plain
 # update is a no-op when nothing's changed. --noninteractive returns

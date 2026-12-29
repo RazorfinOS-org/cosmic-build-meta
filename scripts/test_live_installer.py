@@ -568,7 +568,7 @@ class Origin(unittest.TestCase):
             units = Path(tmp) / "etc/systemd/system"
             origin.hold_nvidia_back(Path(tmp) / "etc")
             timer = (units / origin.UPDATE_TIMER).read_text()
-            self.assertIn("Unit=bootc-fetch-apply-updates.service\n", timer)
+            self.assertIn("Unit=cosmic-os-update.service\n", timer)
             self.assertIn(f"ConditionPathExists={origin.NVIDIA_IMAGE_MARKER}\n", timer)
             link = units / "timers.target.wants" / origin.UPDATE_TIMER
             self.assertEqual(link.resolve(), (units / origin.UPDATE_TIMER).resolve())

@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for OS updates
+
+[Timer]
+OnBootSec=15min
+OnUnitInactiveSec=8h
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target
