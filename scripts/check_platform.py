@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OGC = 'core-deps/linux-ogc.bst'
+HYPERV = 'cosmic-deps/hyperv-daemons.bst'
 LOCAL = re.compile(r"^  ogc-localversion: '(-ogc[0-9]+)'$", re.M)
 
 
@@ -26,6 +27,12 @@ def check_kernel(regular, gaming, sync=False):
     return LOCAL.sub(f"  ogc-localversion: '{suffix}'", gaming)
 
 
+def check_hyperv(regular, daemons):
+    pin = r'^- kind: git_repo\n(  url: kernel:\S+\n  track: \S+\n  exclude:\n  - \S+\n  ref: \S+)$'
+    if field(regular, pin, 'kernel source') != field(daemons, pin, 'Hyper-V source'):
+        raise ValueError(f'{HYPERV} must use the regular kernel source')
+
+
 def check_nvidia(text):
     version = field(text, r"^  nvidia-version: '([0-9.]+)'$", 'NVIDIA version')
     installer = f'NVIDIA-Linux-x86_64-{version}.run'
@@ -38,7 +45,9 @@ def check_nvidia(text):
 def check(elements, sync=False):
     path = elements / OGC
     gaming = path.read_text()
-    updated = check_kernel((elements / 'core-deps/linux-fdsdk.bst').read_text(), gaming, sync)
+    regular = (elements / 'core-deps/linux-fdsdk.bst').read_text()
+    updated = check_kernel(regular, gaming, sync)
+    check_hyperv(regular, (elements / HYPERV).read_text())
     check_nvidia((elements / 'cosmic-deps-nvidia/nvidia-drivers.bst').read_text())
     for variant in ('cosmic', 'cosmic-nvidia'):
         image = (elements / f'oci/{variant}/image.bst').read_text()

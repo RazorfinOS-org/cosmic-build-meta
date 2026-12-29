@@ -31,6 +31,14 @@ class Platform(unittest.TestCase):
             with self.subTest(pin=pin), self.assertRaises(ValueError):
                 platform_check.check_kernel(self.regular, pin, sync=True)
 
+    def test_hyperv_daemons_follow_the_regular_kernel(self):
+        elements = platform_check.ROOT / 'elements'
+        regular = (elements / 'core-deps/linux-fdsdk.bst').read_text()
+        daemons = (elements / platform_check.HYPERV).read_text()
+        platform_check.check_hyperv(regular, daemons)
+        with self.assertRaisesRegex(ValueError, 'regular kernel source'):
+            platform_check.check_hyperv(regular, daemons.replace('-0-g', '-1-g'))
+
     def test_nvidia_version_must_match_both_names(self):
         source = (platform_check.ROOT / 'elements/cosmic-deps-nvidia/nvidia-drivers.bst').read_text()
         platform_check.check_nvidia(source)

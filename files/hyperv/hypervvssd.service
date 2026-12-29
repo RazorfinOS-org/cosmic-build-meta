@@ -1,0 +1,9 @@
+[Unit]
+Description=Hyper-V snapshot daemon
+ConditionVirtualization=microsoft
+BindsTo=sys-devices-virtual-misc-vmbus\x21hv_vss.device
+After=sys-devices-virtual-misc-vmbus\x21hv_vss.device
+IgnoreOnIsolate=yes
+
+[Service]
+ExecStart=/usr/bin/hv_vss_daemon -n

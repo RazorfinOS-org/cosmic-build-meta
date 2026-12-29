@@ -32,4 +32,5 @@ depends:
   - cosmic-deps/power.bst             # upower, system76-power, system76-scheduler
   - cosmic-deps/sandboxing.bst        # flatpak, bubblewrap, xdg-dbus-proxy
   - cosmic-deps/accessibility.bst     # orca -> speech-dispatcher -> espeak-ng
+  - cosmic-deps/guest-agents.bst      # QEMU, Hyper-V and VMware guest services
   - cosmic-deps/extras.bst            # CLI tooling (glow/gum/fzf/fastfetch/distrobox/...), Homebrew, uutils/sudo-rs

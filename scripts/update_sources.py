@@ -9,7 +9,7 @@ import re
 import subprocess
 import tempfile
 
-from check_platform import ROOT, check, check_nvidia, field
+from check_platform import HYPERV, ROOT, check, check_nvidia, field
 
 ELEMENTS = ROOT / 'elements'
 GAMESCOPE = 'gaming/gamescope.bst'
@@ -130,7 +130,7 @@ def main():
     if args.group == 'nvidia':
         fetch_update(NVIDIA, nvidia((ELEMENTS / NVIDIA).read_text(), args.version, args.sha256))
     elif args.group == 'kernels':
-        bst('source', 'track', 'core-deps/linux-fdsdk.bst')
+        bst('source', 'track', 'core-deps/linux-fdsdk.bst', HYPERV)
         bst('source', 'track', 'core-deps/linux-ogc.bst', gaming=True)
         check(ELEMENTS, sync=True)
     else:
