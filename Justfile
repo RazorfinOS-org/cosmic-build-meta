@@ -586,7 +586,7 @@ clean:
 # Track all junction sources to get latest refs
 [group('track')]
 track-junctions:
-    just bst source track freedesktop-sdk.bst
+    just bst source track freedesktop-sdk.bst freedesktop-sdk-extra.bst
 
 # Track element sources
 [group('track')]

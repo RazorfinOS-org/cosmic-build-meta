@@ -114,5 +114,6 @@ depends:
   - cosmic-deps/dconf.bst              # GSettings backend; without it preferences are read-only / in-memory
   - cosmic-deps/accountsservice.bst    # user-account D-Bus service; cosmic-greeter avatars/per-user settings
   - cosmic-deps/switcheroo-control.bst # hybrid-GPU switching daemon
-  # gvfs and sane-backends would need additional vendored deps
-  # (libgphoto2, etc. that FDSDK 25.08 doesn't ship) -- deferred.
+  - cosmic-deps/pam-u2f.bst            # security-key login, opt-in
+  - cosmic-deps/gvfs.bst               # SMB/SFTP/MTP/camera/iPhone mounts and trash for cosmic-files
+  - cosmic-deps/xdg-terminal-exec.bst  # opens Terminal=true launchers in COSMIC Terminal

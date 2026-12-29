@@ -27,6 +27,10 @@ aliases:
   alsa-project: https://www.alsa-project.org/files/pub/
   # Debian package pool (i386 .debs for Steam 32-bit compatibility libs).
   debian: https://deb.debian.org/debian/
+  # GNOME release tarballs.
+  gnome-downloads: https://download.gnome.org/sources/
+  # Yubico release tarballs.
+  yubico: https://developers.yubico.com/
   # Unicode Consortium data files (UCD, emoji data). Versioned paths
   # under Public/ are immutable once published.
   unicode: https://www.unicode.org/Public/
