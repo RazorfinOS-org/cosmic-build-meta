@@ -120,3 +120,31 @@ class Preview(unittest.TestCase):
         smoke.prepare_kvm()
         self.assertEqual(opened.call_count, 2)
         run.assert_called_once_with(['sudo', '-n', 'setfacl', '-m', f'u:{os.getuid()}:rw', '/dev/kvm'], check=True)
+
+    def test_firmware_hang_is_retried_once_and_keeps_the_first_log(self):
+        hang = smoke.FirmwareHang('hung')
+        for outcomes, expected in (([hang, 0], 0), ([hang, 1], 1), ([hang, hang], 1)):
+            with self.subTest(outcomes=outcomes), tempfile.TemporaryDirectory() as tmp:
+                log = Path(tmp, 'cd.log')
+                log.write_text('first')
+                with patch.object(smoke, 'boot_once', side_effect=outcomes) as once:
+                    self.assertEqual(smoke.boot(Path('x.iso'), 'cd', 300, log), expected)
+                self.assertEqual(once.call_count, 2)
+                self.assertEqual(Path(tmp, 'cd-no-firmware.log').read_text(), 'first')
+
+    def test_failed_boot_after_the_firmware_is_not_retried(self):
+        with patch.object(smoke, 'boot_once', return_value=1) as once:
+            self.assertEqual(smoke.boot(Path('x.iso'), 'cd', 300, None), 1)
+        once.assert_called_once()
+
+    def test_silent_firmware_stops_the_vm_and_saves_its_log(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(smoke, 'firmware', return_value=('code', os.devnull)), \
+                patch.object(smoke, 'prepare_kvm'), patch.object(smoke, 'FIRMWARE_TIMEOUT', -1), \
+                patch('iso_smoke_boot.time.sleep'), patch('iso_smoke_boot.subprocess.Popen') as popen:
+            popen.return_value.poll.return_value = None
+            log = Path(tmp, 'cd.log')
+            with self.assertRaises(smoke.FirmwareHang):
+                smoke.boot_once(Path('x.iso'), 'cd', 300, log)
+            popen.return_value.terminate.assert_called_once()
+            self.assertTrue(log.exists())
