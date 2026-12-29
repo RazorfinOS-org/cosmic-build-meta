@@ -1,0 +1,17 @@
+#!/bin/sh
+# Steam's "Switch to Desktop" and the Gaming Mode launcher both end up here.
+case "${1:-}" in
+    gamescope* | gaming) target=gaming ;;
+    *) target=desktop ;;
+esac
+
+# Without the administrator's opt-in this only logs out, to the greeter.
+if [ -e /etc/cosmic/session-switch-autologin ]; then
+    pkexec --disable-internal-agent /usr/libexec/cosmic/cosmic-session-switch "$target" || true
+fi
+
+if [ "$target" = gaming ]; then
+    exec busctl --user call com.system76.CosmicSession /com/system76/CosmicSession \
+        com.system76.CosmicSession Exit
+fi
+exec steam -shutdown

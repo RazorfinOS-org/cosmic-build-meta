@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Gaming Mode
+Comment=Log out of COSMIC and into Steam's full-screen session
+Exec=/usr/bin/steamos-session-select gamescope
+Icon=steam
+Categories=Game;
+OnlyShowIn=COSMIC;

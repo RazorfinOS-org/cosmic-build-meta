@@ -35,6 +35,7 @@ depends:
 
   # OpenGamingCollective gamescope-session scaffolding and Steam session.
   - gaming/gamescope-session-steam.bst
+  - gaming/session-hooks.bst
 
   # Valve's udev rules for Steam Controller, Steam Deck/Jupiter devices,
   # DualSense/DualShock, Switch Pro, Xbox receivers, and other pads Steam

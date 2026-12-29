@@ -1,0 +1,82 @@
+#!/usr/bin/python3 -I
+"""Steam's system-update page, backed by bootc.
+
+check:  "Update available: <version>" and 0, or 7 when there is nothing to do.
+update: lines of "<percent>%" and 0. The update applies at the next reboot.
+"""
+import json
+import os
+import subprocess
+import sys
+
+NO_UPDATE = 7
+
+
+def status():
+    result = subprocess.run(['bootc', 'status', '--json'], check=True, capture_output=True, text=True)
+    return json.loads(result.stdout)['status']
+
+
+def remote(entry):
+    """Digest, version and layer count of the tag this system follows."""
+    image = entry['image']['image']
+    if image['transport'] != 'registry':
+        raise RuntimeError(f'cannot check {image["transport"]} images')
+    result = subprocess.run(['skopeo', 'inspect', '--no-tags', 'docker://' + image['image']],
+                            check=True, capture_output=True, text=True)
+    found = json.loads(result.stdout)
+    labels = found.get('Labels') or {}
+    name = labels.get('org.opencontainers.image.version') or found['Digest'][:19]
+    return found['Digest'], name, len(found['Layers'])
+
+
+def check():
+    current = status()
+    if current.get('staged'):
+        return NO_UPDATE
+    digest, name, _ = remote(current['booted'])
+    if digest == current['booted']['image']['imageDigest']:
+        return NO_UPDATE
+    print(f'Update available: {name}', flush=True)
+    return 0
+
+
+def percent(event, layers):
+    # bootc counts finished and reused layers but not how many there are.
+    done = event.get('steps', 0) + event.get('stepsCached', 0)
+    return min(99, 100 * done // layers) if layers else 0
+
+
+def update():
+    layers = remote(status()['booted'])[2]
+    reader, writer = os.pipe()
+    process = subprocess.Popen(['bootc', 'upgrade', '--quiet', '--progress-fd', str(writer)],
+                               pass_fds=[writer], stdout=sys.stderr)
+    os.close(writer)
+    shown = 0
+    print('0%', flush=True)
+    with os.fdopen(reader) as events:
+        for line in events:
+            try:
+                value = percent(json.loads(line), layers)
+            except ValueError:
+                continue
+            if value > shown:
+                shown = value
+                print(f'{value}%', flush=True)
+    if process.wait():
+        return 1
+    print('100%', flush=True)
+    return 0
+
+
+def main(args):
+    try:
+        return {'check': check, 'update': update}[args[0] if args else 'update']()
+    except Exception as error:
+        print(f'os-update: {error}', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
