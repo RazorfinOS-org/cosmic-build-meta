@@ -45,6 +45,10 @@ module HID_SENSOR_PROX
 module HYPERV_KEYBOARD
 module HYPERV_STORAGE
 module HYPERV_VSOCKETS
+# Host-to-guest file copy.
+if has X86; then
+    module UIO_HV_GENERIC
+fi
 module MEGARAID_MAILBOX
 module MEGARAID_MM
 enable MEGARAID_NEWGEN
@@ -152,3 +156,96 @@ enable XEN_GRANT_DMA_OPS
 enable XEN_PVH
 enable XEN_VIRTIO
 module XEN_WDT
+
+# Direct-LAN container networking, and UAS for faster USB disks.
+module MACVLAN
+module MACVTAP
+module USB_UAS
+# cgroup io.max support.
+enable BLK_DEV_THROTTLING
+
+# The OGC fragment asks for the timer trigger, which needs the menu.
+module IIO_SW_TRIGGER
+module IIO_HRTIMER_TRIGGER
+
+if has X86_64; then
+    # Without intel_idle, s2idle may never reach the deepest package state.
+    enable INTEL_IDLE
+    # Docks whose firmware keeps control of PCIe hotplug.
+    enable HOTPLUG_PCI_ACPI
+
+    # snd_pcsp can take card 0 or the default sink. Beeps use INPUT_PCSPKR.
+    remove SND_PCSP
+    sed -i '/^\(CONFIG_\)\{0,1\}SND_PCSP$/d' expected-configs
+
+    # Laptop power, thermals and hybrid-core scheduling.
+    enable ACPI_DPTF
+    module DPTF_POWER
+    module DPTF_PCH_FIVR
+    enable INTEL_HFI_THERMAL
+    enable AMD_HFI
+    enable PM_QOS_CPU_SYSTEM_WAKEUP
+
+    # Platform devices.
+    module USB_XHCI_PCI_RENESAS
+    enable DELL_WMI_PRIVACY
+    enable DRM_AMD_ISP
+    enable STEAM_FF
+    module HID_NVIDIA_SHIELD
+    enable NVIDIA_SHIELD_FF
+
+    # Interfaces used by Proton, CRIU, QEMU and libcamera.
+    enable SCHED_CLASS_EXT
+    enable UNICODE
+    enable USERFAULTFD
+    enable UDMABUF
+    enable DMABUF_HEAPS
+    enable DMABUF_HEAPS_SYSTEM
+    enable KSM
+    enable MEM_SOFT_DIRTY
+
+    # Responsiveness under memory and disk pressure.
+    enable LRU_GEN
+    enable LRU_GEN_ENABLED
+    enable SCHED_AUTOGROUP
+    enable IOSCHED_BFQ
+    enable BFQ_GROUP_IOSCHED
+    enable BLK_WBT
+    enable BLK_WBT_MQ
+    enable NET_SCH_FQ_CODEL
+    enable NET_SCH_DEFAULT
+    enable DEFAULT_FQ_CODEL
+
+    # Diagnosing freezes and black screens.
+    enable SOFTLOCKUP_DETECTOR
+    enable DETECT_HUNG_TASK
+    enable DRM_PANIC
+    enable DYNAMIC_DEBUG
+    enable INET_DIAG
+    enable INET_TCP_DIAG
+    enable INET_UDP_DIAG
+    enable INET_RAW_DIAG
+    enable INET_DIAG_DESTROY
+    enable UNIX_DIAG
+    enable PACKET_DIAG
+    enable NETLINK_DIAG
+
+    # Displays.
+    enable FRAMEBUFFER_CONSOLE_DEFERRED_TAKEOVER
+    enable DRM_LOAD_EDID_FIRMWARE
+    enable DRM_DISPLAY_DP_AUX_CEC
+
+    # GPU compute memory. fdsdk-config.sh gates this chain on
+    # ARCH_ENABLE_MEMORY_HOTREMOVE, which no longer exists.
+    enable MEMORY_HOTREMOVE
+    enable ZONE_DEVICE
+    enable DEVICE_PRIVATE
+    module VIRTIO_MEM
+    enable PCI_P2PDMA
+    enable HSA_AMD_SVM
+    enable HSA_AMD_P2P
+    enable DRM_XE_GPUSVM
+
+    # Self-encrypting drives.
+    enable BLK_SED_OPAL
+fi
