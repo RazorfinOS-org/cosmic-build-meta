@@ -4,6 +4,7 @@ kind: stack
 depends:
   - freedesktop-sdk.bst:components/man-db.bst
   - freedesktop-sdk.bst:components/usbutils.bst
+  - cosmic-deps/ddcutil.bst
 
   # Hardware enumeration: lspci / setpci / pci.ids database. Every
   # "what GPU does this machine have" answer starts here.

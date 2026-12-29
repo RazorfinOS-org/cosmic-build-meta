@@ -20,6 +20,7 @@ depends:
   - oci/integration/shell-defaults.bst
   - oci/integration/mime-defaults.bst
   - oci/integration/cosmic-tuning.bst
+  - oci/integration/hardware-rules.bst
   - oci/integration/fprintd-pam.bst
   - oci/integration/swap.bst
   - oci/integration/extrafs.bst
