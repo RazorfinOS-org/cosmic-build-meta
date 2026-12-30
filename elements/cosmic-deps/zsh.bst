@@ -26,7 +26,6 @@ variables:
 
 sources:
 - kind: tar
-  # zsh.org rotates superseded releases from /pub/ to /pub/old/; on a
-  # 404 here, bump the version or repoint at /pub/old/.
-  url: zsh:zsh-5.9.2.tar.xz
-  ref: 36fa734374b44783582cec09bcd67822e2f992c779ec1624ab5596df078d2f81
+  # Not zsh.org: it moves each release once the next one is out.
+  url: zsh:5.9.3/zsh-5.9.3.tar.xz
+  ref: 460a07591097aab196da8befad6941e9495bd8412d1470e2fc3fac6b74d40c26
