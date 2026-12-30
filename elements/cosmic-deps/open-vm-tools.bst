@@ -11,6 +11,8 @@ sources:
 
 build-depends:
 - freedesktop-sdk-extra.bst:components/rpcsvc-proto.bst
+# glib-genmarshal is a Python script.
+- freedesktop-sdk.bst:components/python3.bst
 - freedesktop-sdk.bst:public-stacks/buildsystem-autotools.bst
 
 depends:
