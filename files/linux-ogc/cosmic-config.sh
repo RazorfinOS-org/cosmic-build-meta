@@ -254,6 +254,9 @@ fi
 enable MODULE_COMPRESS
 enable MODULE_COMPRESS_ZSTD
 enable MODULE_COMPRESS_ALL
+# Without this, parallel loads of a driver whose hardware is absent return
+# EBUSY instead of ENODEV and fail systemd-modules-load.
+enable MODULE_DECOMPRESS
 
 # Traffic control for virtual networks: DHCP checksum repair and bandwidth
 # limits. No default queue changes.
