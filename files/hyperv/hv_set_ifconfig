@@ -1,0 +1,12 @@
+#!/bin/sh
+# hv_kvp_daemon passes <ifcfg file> <NetworkManager keyfile>; apply the keyfile.
+set -eu
+name=${2##*/}
+id=hyperv-${name%.nmconnection}
+target=/etc/NetworkManager/system-connections/$name
+
+# NetworkManager ignores keyfiles others can read.
+umask 0177
+sed "/^\[connection\]/a id=$id\nautoconnect=true" "$2" > "$target"
+nmcli connection load "$target"
+exec nmcli connection up id "$id"

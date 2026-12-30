@@ -1,0 +1,10 @@
+[Unit]
+Description=Hyper-V key-value pair daemon
+ConditionVirtualization=microsoft
+BindsTo=sys-devices-virtual-misc-vmbus\x21hv_kvp.device
+After=sys-devices-virtual-misc-vmbus\x21hv_kvp.device
+RequiresMountsFor=/var/lib/hyperv
+IgnoreOnIsolate=yes
+
+[Service]
+ExecStart=/usr/bin/hv_kvp_daemon -n

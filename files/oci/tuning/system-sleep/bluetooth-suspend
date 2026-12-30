@@ -16,11 +16,20 @@
 # (suspend, hibernate, hybrid-sleep, suspend-then-hibernate); we apply
 # the workaround to all of them.
 
+state=/run/cosmic-bluetooth-was-on
+
 case "$1" in
     pre)
-        rfkill block bluetooth
+        # Only touch a radio that is on, so resume keeps the user's choice.
+        if rfkill --noheadings --output SOFT list bluetooth | grep -q unblocked; then
+            touch "$state"
+            rfkill block bluetooth
+        fi
         ;;
     post)
-        rfkill unblock bluetooth
+        if [ -e "$state" ]; then
+            rm -f "$state"
+            rfkill unblock bluetooth
+        fi
         ;;
 esac

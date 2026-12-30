@@ -29,8 +29,8 @@ depends:
   # being present at runtime.
   - freedesktop-sdk.bst:components/ffmpeg.bst
 
-  # VAAPI runtime. Pairs with the VA driver mesa ships to give HW video
-  # decode (h264/h265/av1) on Intel/AMD iGPUs. Without it, YouTube/
+  # VAAPI runtime. Pairs with mesa's VA driver on AMD, and with
+  # intel-media-driver below on Intel, for HW video decode (h264/h265/av1). Without it, YouTube/
   # Netflix/Twitch in any browser falls back to CPU decode -- a laptop
   # battery murderer.
   - freedesktop-sdk.bst:components/libva.bst
@@ -79,3 +79,9 @@ depends:
   - freedesktop-sdk.bst:components/libwebp.bst
   - freedesktop-sdk.bst:components/libheif.bst
   - freedesktop-sdk.bst:components/libjxl.bst
+
+(?):
+- arch == "x86_64":
+    depends:
+      (>):
+      - cosmic-deps/intel-media-driver.bst

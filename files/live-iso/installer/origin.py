@@ -42,7 +42,7 @@ ConditionPathExists={NVIDIA_IMAGE_MARKER}
 
 [Timer]
 OnBootSec=2min
-Unit=bootc-fetch-apply-updates.service
+Unit=cosmic-os-update.service
 
 [Install]
 WantedBy=timers.target

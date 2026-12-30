@@ -13,6 +13,8 @@ credentials (the image is not changed, and its kernel command line has no
 serial console). The boot passes when the display manager has started and
 is still running ten seconds later. It fails at once when the system drops
 to emergency mode. Only Flathub setup may fail in this offline guest.
+A VM whose firmware never reaches a boot entry has not tested the image, so
+it is started once more.
 
 It needs qemu-system-x86_64, KVM and the edk2 firmware files, and it does not
 log in or install anything.
@@ -42,6 +44,9 @@ PASSED = f"{PREFIX} display manager is running"
 EMERGENCY = f"{PREFIX} emergency mode"
 FAILED_UNITS = f"{PREFIX} failed units"
 END = f"{PREFIX} end"
+# OVMF prints this when it hands over to a boot entry, within seconds.
+FIRMWARE_STARTED = "BdsDxe: starting"
+FIRMWARE_TIMEOUT = 60
 
 # systemd-debug-generator turns these credentials into units and drop-ins.
 LIVE_CHECKS = """ExecStartPre=/usr/bin/pgrep -u live -x cosmic-install
@@ -183,8 +188,27 @@ def prepare_kvm() -> None:
     os.close(os.open('/dev/kvm', os.O_RDWR))
 
 
+class FirmwareHang(Exception):
+    """The VM stopped before its firmware started the image."""
+
+
 def boot(image: Path, media: str, timeout: int, log: Path | None,
          extra: list[str] | None = None, items: dict[str, str] | None = None) -> int:
+    try:
+        return boot_once(image, media, timeout, log, extra, items)
+    except FirmwareHang as error:
+        print(f"::warning::{image.name} ({media}): {error}; starting the VM again")
+        if log:
+            log.replace(log.with_name(f"{log.stem}-no-firmware{log.suffix}"))
+    try:
+        return boot_once(image, media, timeout, log, extra, items)
+    except FirmwareHang as error:
+        print(f"FAIL ({media}): {error} twice", file=sys.stderr)
+        return 1
+
+
+def boot_once(image: Path, media: str, timeout: int, log: Path | None,
+              extra: list[str] | None = None, items: dict[str, str] | None = None) -> int:
     code, variables_template = firmware()
     with tempfile.TemporaryDirectory() as tmp:
         variables = Path(tmp) / "vars.fd"
@@ -209,6 +233,8 @@ def boot(image: Path, media: str, timeout: int, log: Path | None,
                 if process.poll() is not None:
                     result = f"QEMU exited with status {process.returncode}"
                     break
+                if FIRMWARE_STARTED not in console and time.monotonic() - started > FIRMWARE_TIMEOUT:
+                    raise FirmwareHang(f"no boot entry started within {FIRMWARE_TIMEOUT} seconds")
         finally:
             process.terminate()
             try:

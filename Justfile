@@ -183,7 +183,7 @@ lint-shell:
     shellcheck -S warning -s sh files/live-iso/installer/data/cosmic-live.sh
     shellcheck -S warning -s bash -e SC2154 files/initramfs/modules/*/module.sh
     shellcheck -S warning -s bash files/linux-ogc/*.sh
-    shellcheck -S warning files/chunkah/*.sh files/epoch/*.sh files/live-iso/initrd/sprout files/initramfs/*.sh files/oci/greetd/cosmic-* files/oci/homebrew/brew-preinstall files/oci/debug/cosmic-debug-dump
+    shellcheck -S warning files/chunkah/*.sh files/epoch/*.sh files/live-iso/initrd/sprout files/initramfs/*.sh files/oci/greetd/cosmic-* files/oci/homebrew/brew-preinstall files/oci/debug/cosmic-debug-dump files/oci/updates/network-unmetered files/oci/hardware/cosmic-hid-is-via files/oci/tuning/system-sleep/bluetooth-suspend files/hyperv/hv_* files/gaming/session/os-session-select
 
 # Offline regression suite plus every production build graph.
 [group('dev')]
@@ -586,7 +586,7 @@ clean:
 # Track all junction sources to get latest refs
 [group('track')]
 track-junctions:
-    just bst source track freedesktop-sdk.bst
+    just bst source track freedesktop-sdk.bst freedesktop-sdk-extra.bst
 
 # Track element sources
 [group('track')]

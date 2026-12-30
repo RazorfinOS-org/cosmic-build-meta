@@ -1,0 +1,4 @@
+#!/bin/sh
+# Succeeds when a hidraw node's first usage is QMK raw HID (page 0xff60, usage 0x61).
+descriptor=$(od -An -v -tx1 -N5 "$1/device/report_descriptor" 2>/dev/null) || exit 1
+[ "$descriptor" = " 06 60 ff 09 61" ]

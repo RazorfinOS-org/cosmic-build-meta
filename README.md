@@ -8,8 +8,11 @@ The [COSMIC](https://github.com/pop-os/cosmic-epoch) desktop as a **bootc/OCI im
 
 - **Two GPU variants × an optional gaming axis** = four images. `cosmic` (Mesa, default) and `cosmic-nvidia` (NVIDIA proprietary driver, open kernel modules, EGL/GBM userspace, device-node and logind/udev glue) build from the same BST graph; only the top-level image stack differs. The `gaming` project option (`-o gaming true`, or `COSMIC_GAMING=true` in the Justfile) layers the gaming stack onto either GPU variant, producing `cosmic-gaming` and `cosmic-nvidia-gaming`.
 - **Gaming variant** (opt-in) inspired by Bazzite/OpenGamingCollective: adds the gaming stack **and swaps the kernel** for the Open Gaming Collective build (sched_ext schedulers, ntsync, handheld enablement) via a freedesktop-sdk junction override of `components/linux.bst` → `core-deps/linux-ogc.bst`. The stack itself is native Steam launcher/bootstrap, native gamescope + OGC game-mode session, host GameMode, Steam/controller udev rules, SDL controller DB, native MangoHud/vkBasalt, InputPlumber, Vulkan discovery glue, SDL/audio/input compatibility libraries, and first-boot Flathub preinstalls for Lutris, Heroic, Bottles, ProtonPlus, Protontricks, and GOverlay. The variant has been built and boot-tested end-to-end with the gaming stack present; broad gameplay validation is still pending. The default (non-gaming) image no longer ships Steam.
+- **Gaming Mode switching**: Steam's *Switch to Desktop* and the *Gaming Mode* launcher log out to the greeter, where you pick the other session. To switch without a password, run `sudo mkdir -p /etc/cosmic && sudo touch /etc/cosmic/session-switch-autologin`. That lets the active user start their own session without authenticating, and the login keyring stays locked until it is used.
 - **Bootable image** (`bootable.raw`): boots into `cosmic-initial-setup` → `cosmic-greeter` → user session under QEMU + KVM + OVMF.
 - **Live ISO**: hybrid UEFI media with a native libcosmic client. The installer migrates the running Btrfs filesystem and hands the seat to COSMIC Initial Setup, without asking the user to reboot. The x86_64 Mesa ISO has passed offline QEMU boot, migration and standalone disk boot, including passphrase and virtual TPM 2.0 installs. The native account creation and login flow has also been exercised in a plain-disk VM. Physical hardware and Secure Boot remain unverified; use disposable VMs.
+- **Updates**: `cosmic-os-update.timer` checks every eight hours on unmetered connections and stages the new image for the next reboot. It never restarts the machine. Turn it off with `sudo systemctl disable --now cosmic-os-update.timer`.
+- **Desktop integration**: cosmic-files opens SMB, SFTP and WebDAV shares, Android phones, iPhones and cameras. Intel GPUs decode video in hardware. QEMU, Hyper-V and VMware guest services start only under their own hypervisor.
 - **CI**: builds four OCI images, verifies signatures and provenance, and requires both standard and gaming media to pass QEMU installation checks before moving `nightly`.
 
 **Known caveats**
@@ -201,6 +204,7 @@ If you need cargo2-vendored elements (every `core/cosmic-*` is one), register th
 ```
 elements/
   freedesktop-sdk.bst            Junction to FDSDK 26.08
+  freedesktop-sdk-extra.bst      Its companion collection, tracked together (samba, QEMU source)
   core/                          COSMIC binaries (compositor, shell, apps, greeter)
   core-deps/                     Build deps not in FDSDK (greetd, just, libdisplay-info, oniguruma, linux-ogc, …)
   cosmic-deps/                   Runtime system stack (base, fonts, networking, audio, bootc, …)
@@ -285,7 +289,7 @@ Every PR runs lightweight validation. Add `build` to a trusted same-repository P
 
 On `main`, `publish.yml` exports the completed CAS artifacts, signs and attests their digests, and moves `nightly` only after both standard and gaming installation gates pass. `daily-iso.yml` produces downloads from published images. `promote.yml` promotes or rolls back verified digests without rebuilding. See [CI and releases](docs/ci.md) for the queue, required checks, runner settings, storage, secrets and release run IDs.
 
-`just track-gaming` refreshes both kernels and derives Gamescope gitlinks and Meson wraps from one tag. `just track-nvidia VERSION SHA256` updates the driver fields together and checks the download. `just validate` checks pin consistency and resolves the resulting graphs; it is not a substitute for building both NVIDIA kernel module sets.
+`just track-gaming` refreshes both kernels, keeps the Hyper-V daemons on the regular kernel's source, and derives Gamescope gitlinks and Meson wraps from one tag. `just track-nvidia VERSION SHA256` updates the driver fields together and checks the download. `just validate` checks pin consistency and resolves the resulting graphs; it is not a substitute for building both NVIDIA kernel module sets.
 
 Use `python3 scripts/channel.py verify cosmic nightly` with `skopeo`, `cosign` and authenticated `gh` to check a published digest. A signed container or checksum does not establish UEFI Secure Boot support.
 

@@ -1,0 +1,5 @@
+#!/bin/sh
+# hv_kvp_daemon passes an interface; answer Enabled or Disabled.
+connection=$(nmcli -g GENERAL.CON-UUID device show "$1" 2>/dev/null)
+[ -n "$connection" ] && method=$(nmcli -g ipv4.method connection show uuid "$connection" 2>/dev/null)
+if [ "${method:-}" = auto ]; then echo Enabled; else echo Disabled; fi

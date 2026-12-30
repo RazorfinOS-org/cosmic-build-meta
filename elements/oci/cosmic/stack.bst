@@ -15,10 +15,12 @@ depends:
   - oci/integration/cosmic-presets.bst
   - oci/integration/cosmic-greeter-config.bst
   - oci/integration/cosmic-debug-tools.bst
+  - oci/integration/os-updates.bst
   - oci/integration/flatpak-config.bst
   - oci/integration/shell-defaults.bst
   - oci/integration/mime-defaults.bst
   - oci/integration/cosmic-tuning.bst
+  - oci/integration/hardware-rules.bst
   - oci/integration/fprintd-pam.bst
   - oci/integration/swap.bst
   - oci/integration/extrafs.bst

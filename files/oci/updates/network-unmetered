@@ -1,0 +1,7 @@
+#!/bin/sh
+# Succeeds unless NetworkManager says the connection is metered (1 yes, 3 guessed yes).
+state=$(busctl --system get-property org.freedesktop.NetworkManager \
+    /org/freedesktop/NetworkManager org.freedesktop.NetworkManager Metered 2>/dev/null)
+case "$state" in
+    "u 1" | "u 3") echo "metered connection; skipping"; exit 1 ;;
+esac

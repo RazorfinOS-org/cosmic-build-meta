@@ -1,0 +1,28 @@
+# Sorts before 73-seat-late.rules, which acts on the uaccess tag.
+ACTION=="remove", GOTO="cosmic_hardware_end"
+
+# Framework 16 input modules: keys pressed by the closed lid must not wake it,
+# and autosuspend drops the first keystroke.
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="32ac", ATTR{idProduct}=="0012|0014|0018", ATTR{power/control}="on", ATTR{power/wakeup}="disabled"
+# Framework audio expansion card keeps the SoC awake unless it can suspend.
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="32ac", ATTR{idProduct}=="0010", ATTR{power/autosuspend}="10", ATTR{power/control}="auto"
+
+# HP ZBook Ultra G1a: PS/2 wakeups keep s2idle out of its deepest state.
+ACTION=="add", SUBSYSTEM=="serio", DRIVERS=="atkbd", ATTR{[dmi/id]board_name}=="8D01", ATTR{power/wakeup}="disabled"
+
+# USB printers, for printer apps that run as the user.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:0701??:*", TAG+="uaccess"
+
+# VIA/QMK configuration interface only; other hidraw nodes carry keystrokes.
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", PROGRAM="/usr/lib/udev/cosmic-hid-is-via /sys%p", TAG+="uaccess"
+
+# Wooting: configuration and firmware updates, including the older Atmel IDs.
+SUBSYSTEM=="hidraw|usb", ATTRS{idVendor}=="31e3", TAG+="uaccess"
+SUBSYSTEM=="hidraw|usb", ATTRS{idVendor}=="03eb", ATTRS{idProduct}=="ff01|ff02|2402|2403", TAG+="uaccess"
+
+# ZSA: training over WebUSB and firmware flashing (Voyager, STM32 DFU, HalfKay).
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="3297", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0483", ATTR{idProduct}=="df11", TAG+="uaccess"
+SUBSYSTEM=="hidraw|usb", ATTRS{idVendor}=="16c0", ATTRS{idProduct}=="04[789abcd]?", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1", ENV{MTP_NO_PROBE}="1"
+
+LABEL="cosmic_hardware_end"

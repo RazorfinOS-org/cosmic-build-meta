@@ -86,10 +86,6 @@ config:
   # Hide the composefs loop device from udisks2/cosmic-files.
   - install -Dm644 tuning/udev/rules.d/90-hide-composefs-loop.rules "%{install-root}/usr/lib/udev/rules.d/90-hide-composefs-loop.rules"
 
-  # Keep the PC speaker out of PipeWire's sink list: after resume it
-  # can otherwise become the default output. Console beep keeps working.
-  - install -Dm644 tuning/wireplumber/51-disable-pcsp.conf "%{install-root}/usr/share/wireplumber/wireplumber.conf.d/51-disable-pcsp.conf"
-
   # /etc/resolv.conf -> resolved stub symlink + factory-seeded
   # /etc/hosts, for software that bypasses NSS and reads both directly.
   - install -Dm644 tuning/tmpfiles.d/10-cosmic-network.conf "%{install-root}/usr/lib/tmpfiles.d/10-cosmic-network.conf"

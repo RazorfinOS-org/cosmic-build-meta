@@ -1,0 +1,18 @@
+[Unit]
+Description=Stage the latest OS image for the next boot
+Documentation=man:bootc-upgrade(8)
+After=network-online.target
+Wants=network-online.target
+ConditionVirtualization=!container
+StartLimitIntervalSec=1h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/libexec/cosmic/network-unmetered
+# No --apply: that would reboot the machine.
+ExecStart=/usr/bin/bootc upgrade --quiet
+Restart=on-failure
+RestartSec=5min
+Nice=10
+IOSchedulingClass=idle

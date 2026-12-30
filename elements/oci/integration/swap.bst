@@ -34,6 +34,9 @@ config:
     install -d "%{install-root}/usr/lib/sysctl.d"
     cat > "%{install-root}/usr/lib/sysctl.d/60-swappiness.conf" <<'EOF'
     vm.swappiness = 100
+    # Wake kswapd earlier so apps stall less in direct reclaim.
+    vm.watermark_scale_factor = 200
+    vm.watermark_boost_factor = 0
     EOF
 
   - install -Dm755 swap/cosmic-swapfile-init "%{install-root}/usr/libexec/cosmic/cosmic-swapfile-init"
