@@ -204,7 +204,7 @@ If you need cargo2-vendored elements (every `core/cosmic-*` is one), register th
 ```
 elements/
   freedesktop-sdk.bst            Junction to FDSDK 26.08
-  freedesktop-sdk-extra.bst      Its companion collection, tracked together (samba, libgphoto2, QEMU source)
+  freedesktop-sdk-extra.bst      Its companion collection, tracked together (samba, QEMU source)
   core/                          COSMIC binaries (compositor, shell, apps, greeter)
   core-deps/                     Build deps not in FDSDK (greetd, just, libdisplay-info, oniguruma, linux-ogc, …)
   cosmic-deps/                   Runtime system stack (base, fonts, networking, audio, bootc, …)

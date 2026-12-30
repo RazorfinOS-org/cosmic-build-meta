@@ -6,7 +6,7 @@ build-depends:
 - core-deps/sandbox-tools.bst
 
 depends:
-- freedesktop-sdk-extra.bst:components/libgphoto2.bst
+- cosmic-deps/libgphoto2.bst
 - freedesktop-sdk.bst:public-stacks/runtime-minimal.bst
 
 variables:

@@ -12,9 +12,9 @@ build-depends:
 - freedesktop-sdk.bst:public-stacks/buildsystem-meson.bst
 
 depends:
+- cosmic-deps/libgphoto2.bst
 - cosmic-deps/libmtp.bst
 - cosmic-deps/udisks2.bst
-- freedesktop-sdk-extra.bst:components/libgphoto2.bst
 - freedesktop-sdk-extra.bst:components/samba.bst
 - freedesktop-sdk.bst:components/avahi.bst
 - freedesktop-sdk.bst:components/dbus.bst
