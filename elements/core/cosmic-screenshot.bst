@@ -18,7 +18,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-screenshot.git
   track: master
-  ref: epoch-1.12.0-0-g0c7eb5779d451fe1158593fdd165345ed5f411b6
+  ref: epoch-1.12.0-2-g919d0a8aedf9815e9e2304d1c28c2c9cf5b70092
 - kind: cargo2
   url: "crates:"
   ref:

@@ -20,7 +20,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-initial-setup.git
   track: master
-  ref: epoch-1.12.0-0-gedf9290b601d0ebcf432cb858479309246221a1f
+  ref: epoch-1.12.0-3-gf3d8279cf829f5541f54e54e7f8323861e81217f
 
 # Several files in res/ are Git LFS objects upstream; the git_repo
 # plugin only fetches the LFS *pointers* (~130 bytes each) because we
@@ -92,7 +92,7 @@ sources:
   url: "crates:"
   ref:
   - kind: git
-    commit: 6ccc9fbf034220f0142bc907a7d7513b49aba0e1
+    commit: 895b6a1015cd82f1f78de4f766584c0f3cbe8200
     repo: github:pop-os/dbus-settings-bindings
     name: a11y-zbus
     version: 1.0.0
@@ -154,7 +154,7 @@ sources:
     name: accesskit_winit
     version: 0.30.0
   - kind: git
-    commit: 6ccc9fbf034220f0142bc907a7d7513b49aba0e1
+    commit: 895b6a1015cd82f1f78de4f766584c0f3cbe8200
     repo: github:pop-os/dbus-settings-bindings
     name: accounts-zbus
     version: 1.0.0
@@ -671,7 +671,7 @@ sources:
     name: cosmic-settings-config
     version: 1.11.0
   - kind: git
-    commit: 6ccc9fbf034220f0142bc907a7d7513b49aba0e1
+    commit: 895b6a1015cd82f1f78de4f766584c0f3cbe8200
     repo: github:pop-os/dbus-settings-bindings
     name: cosmic-settings-daemon-zbus
     version: 1.0.0
@@ -1641,7 +1641,7 @@ sources:
     version: 1.0.1
     sha: 4744e383959f0db86ede514b809b1c53251889093803c05267acc7d4e7030d70
   - kind: git
-    commit: 6ccc9fbf034220f0142bc907a7d7513b49aba0e1
+    commit: 895b6a1015cd82f1f78de4f766584c0f3cbe8200
     repo: github:pop-os/dbus-settings-bindings
     name: locale1-zbus
     version: 1.0.0
@@ -2605,7 +2605,7 @@ sources:
     version: 0.2.10
     sha: 6c2499c2d826531388872b2268718aed907a39bd785ab0dcfe57fab26283f92e
   - kind: git
-    commit: 6ccc9fbf034220f0142bc907a7d7513b49aba0e1
+    commit: 895b6a1015cd82f1f78de4f766584c0f3cbe8200
     repo: github:pop-os/dbus-settings-bindings
     name: switcheroo-control-zbus
     version: 1.0.0
@@ -2689,6 +2689,11 @@ sources:
     name: time-macros
     version: 0.2.32
     sha: 7e689342a48d2ea927c87ea50cabf8594854bf940e9310208848d680d668ed85
+  - kind: git
+    commit: 895b6a1015cd82f1f78de4f766584c0f3cbe8200
+    repo: github:pop-os/dbus-settings-bindings
+    name: timedate1-zbus
+    version: 1.0.0
   - kind: registry
     name: tiny-skia
     version: 0.11.4

@@ -10,7 +10,7 @@ sources:
   track: v7.3*
   exclude:
   - v7.3-rc*
-  ref: v7.3.9-0-gd88db0afbbce4f1e9d73fcd16ec4ed872b6a5bc5
+  ref: v7.3.11-0-g5e357b17c0c27529e0b1b9f1cf9abac3050b4d6f
 - kind: local
   path: files/hyperv
   directory: cosmic-hyperv

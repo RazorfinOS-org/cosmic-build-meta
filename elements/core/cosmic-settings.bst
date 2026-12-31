@@ -29,7 +29,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-settings.git
   track: master
-  ref: epoch-1.12.0-23-g589213894f9544ed8689ffb15d01356b8bdeffd6
+  ref: epoch-1.12.0-42-g6d26128d41af5af6167d4cddfd060907f76bf1ae
 - kind: cargo2
   url: "crates:"
   ref:
@@ -410,7 +410,7 @@ sources:
     version: 0.5.0
     sha: 3b5ab9db53bcda568284df0fd39f6eac24ad6f7ba7ff1168b9e76eba6576b976
   - kind: git
-    commit: 3479b2fdd44c91d573628afd28888beefbb62ddc
+    commit: 772881a0d21aa7b445e503d3dbe67ab8ceacc2d2
     repo: github:pop-os/libcosmic
     name: build_helpers
     version: 0.14.0
@@ -647,17 +647,17 @@ sources:
     name: cosmic-client-toolkit
     version: 0.2.0
   - kind: git
-    commit: 2127b8b84fead99c71a2b4dcdac72decf29586ad
+    commit: 4e0995f9a3784d5fc24401c4f5fdaf19664f9943
     repo: github:pop-os/cosmic-comp
     name: cosmic-comp-config
     version: 1.0.0
   - kind: git
-    commit: 3479b2fdd44c91d573628afd28888beefbb62ddc
+    commit: 772881a0d21aa7b445e503d3dbe67ab8ceacc2d2
     repo: github:pop-os/libcosmic
     name: cosmic-config
     version: 1.0.0
   - kind: git
-    commit: 3479b2fdd44c91d573628afd28888beefbb62ddc
+    commit: 772881a0d21aa7b445e503d3dbe67ab8ceacc2d2
     repo: github:pop-os/libcosmic
     name: cosmic-config-derive
     version: 1.0.0
@@ -1340,12 +1340,12 @@ sources:
     name: iced
     version: 0.14.0
   - kind: git
-    commit: 3479b2fdd44c91d573628afd28888beefbb62ddc
+    commit: 772881a0d21aa7b445e503d3dbe67ab8ceacc2d2
     repo: github:pop-os/libcosmic
     name: iced_accessibility
     version: 0.1.0
   - kind: git
-    commit: 3479b2fdd44c91d573628afd28888beefbb62ddc
+    commit: 772881a0d21aa7b445e503d3dbe67ab8ceacc2d2
     repo: github:pop-os/libcosmic
     name: iced_core
     version: 0.14.0
@@ -1355,7 +1355,7 @@ sources:
     name: iced_debug
     version: 0.14.0
   - kind: git
-    commit: 3479b2fdd44c91d573628afd28888beefbb62ddc
+    commit: 772881a0d21aa7b445e503d3dbe67ab8ceacc2d2
     repo: github:pop-os/libcosmic
     name: iced_futures
     version: 0.14.0

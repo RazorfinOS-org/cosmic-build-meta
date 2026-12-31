@@ -29,7 +29,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-applets.git
   track: master
-  ref: epoch-1.12.0-10-gc5c3a7ed2cec86305a22fae02832de4b9994ae3d
+  ref: epoch-1.12.0-16-gd33bc730801b84e2cc2a2a2f605edc12c24ac581
 - kind: cargo2
   url: "crates:"
   ref:
@@ -527,17 +527,17 @@ sources:
     name: cosmic-settings-accessibility-subscription
     version: 1.12.0
   - kind: git
-    commit: ce59aedbff6b427094cfee094d9baaf76263967a
+    commit: a07777a73e48a994dbfedc81ce9645764187014d
     repo: github:pop-os/cosmic-settings-daemon
     name: cosmic-settings-audio-client
     version: 1.12.0
   - kind: git
-    commit: ce59aedbff6b427094cfee094d9baaf76263967a
+    commit: a07777a73e48a994dbfedc81ce9645764187014d
     repo: github:pop-os/cosmic-settings-daemon
     name: cosmic-settings-audio-core
     version: 1.12.0
   - kind: git
-    commit: ce59aedbff6b427094cfee094d9baaf76263967a
+    commit: a07777a73e48a994dbfedc81ce9645764187014d
     repo: github:pop-os/cosmic-settings-daemon
     name: cosmic-settings-config
     version: 1.12.0
@@ -555,6 +555,11 @@ sources:
     commit: 5a98461ecf3ec107ed162566a27d607a8b5acb97
     repo: github:pop-os/cosmic-settings
     name: cosmic-settings-upower-subscription
+    version: 1.12.0
+  - kind: git
+    commit: a07777a73e48a994dbfedc81ce9645764187014d
+    repo: github:pop-os/cosmic-settings-daemon
+    name: cosmic-settings-varlink-client
     version: 1.12.0
   - kind: registry
     name: cosmic-text
@@ -3196,36 +3201,44 @@ sources:
     sha: aa76918995d776d9dd34d371030be228d021137449771493d56e29f77e4148ac
   - kind: registry
     name: zlink
-    version: 0.8.0
-    sha: 198be428106fe2987e3c014daadf976120909f4a765587341c9d4c2624912d61
+    version: 0.10.2
+    sha: 7128d890d210436533fa788dc12596271367f778d0a71ed2fb4621143410b5d3
   - kind: registry
     name: zlink-core
-    version: 0.8.0
-    sha: 24a314bfe2e205db0b9cc286abc09b08f34837a06dd709b10ef7cf28bd622e4f
+    version: 0.10.2
+    sha: d7d2410708ec49eabe652ed962444931e4cc0a0c59ada4f314c640dd2f686bb0
   - kind: registry
     name: zlink-idl
-    version: 0.8.0
-    sha: 9beafa91ab0672e1a2adc828cac4163152156d54046a0cad298807e290153ccf
+    version: 0.10.0
+    sha: ae2aae54975a5bd51c182253e990392f51fde84e9709666118be29dee32136ef
   - kind: registry
     name: zlink-macros
-    version: 0.8.0
-    sha: ad68b7baceb8afe7b0b21e408961f6a9d28fe5f10e02b19ef15b7ac3be39fc90
+    version: 0.10.2
+    sha: 192c3a81bccb0217dc804fe5560b479a2b1f4c50f65ede2a032a5937aa68d53a
   - kind: registry
     name: zlink-names
-    version: 0.8.0
-    sha: 3e2019f3c1186761aee19689ba2f99e659ec7f0d637ad1ee96f22a54434e743a
+    version: 0.10.0
+    sha: 28ab5d451051ea5bd8a8bd27c611f64619626ef4ee02e17c6182a91f3994bfc0
   - kind: registry
     name: zlink-smol
-    version: 0.8.0
-    sha: 43f8b15370cace714c53983a91688004407f897eb1cf9b877b3e9df9330a26aa
+    version: 0.10.2
+    sha: 8b6339417b08070797f0d8ebc3178a45ca8c81ec58a451afacc549f40ae4794a
   - kind: registry
     name: zlink-tokio
-    version: 0.8.0
-    sha: a46c4f9f765ecac29e50b21dc5c73185a2c2885a3d1ca1485ff1a97d96bc1538
+    version: 0.10.2
+    sha: f09818bda18c7ccc3e529d39f69a08c2d611b8ee17900429472f35427ede5d8a
+  - kind: registry
+    name: zlink-zruntime
+    version: 0.10.2
+    sha: 0f58c1d72fbce2b8a6bf4047a62966da99ae7f1730d28cbaa73195a649d777e4
   - kind: registry
     name: zmij
     version: 1.0.23
     sha: 29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b
+  - kind: registry
+    name: zocket
+    version: 0.2.1
+    sha: 5c1011bb7a399425406a26c6f596feccb54832e0aa26faec7281561a5c514cc1
   - kind: registry
     name: zruntime
     version: 0.2.4

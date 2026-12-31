@@ -18,7 +18,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-launcher.git
   track: master
-  ref: epoch-1.12.0-1-g778f8945de7ed348c27f46ce640a3ecb28de993a
+  ref: epoch-1.12.0-2-g392a9b94c9a7f712e8266a43e9839eed194b550b
 - kind: cargo2
   url: "crates:"
   ref:
