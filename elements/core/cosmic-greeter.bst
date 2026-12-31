@@ -29,7 +29,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-greeter.git
   track: master
-  ref: epoch-1.12.0-5-g4a3a434efc25e4131f2e305323588d762afcdb96
+  ref: epoch-1.12.0-10-ga1fe45c72eeb19825933983c3817f6b40bcf1177
 
 # res/background.jpg is a Git LFS object (~3.7 MB) -- the orion-nebula
 # image used as the greeter's `fallback_background` via include_bytes!

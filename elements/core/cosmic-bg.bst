@@ -23,7 +23,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-bg.git
   track: master
-  ref: epoch-1.12.0-0-g54c39c4f387b1bdc3aecd75071342026b7d8aef3
+  ref: epoch-1.12.0-3-g655bed0fe6f24a4f1344c68c5c45e796767cf38e
 - kind: cargo2
   url: "crates:"
   ref:

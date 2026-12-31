@@ -17,7 +17,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-monitor.git
   track: master
-  ref: epoch-1.12.0-2-g5e18f2fac8fb9a9ff47cf4a4bad4a5cda28bb574
+  ref: epoch-1.12.0-5-ge2142e5c4f085a6bc9d54c9e5ed066a1656c97f3
 - kind: cargo2
   url: "crates:"
   ref:

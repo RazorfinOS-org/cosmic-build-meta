@@ -25,7 +25,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-viewer.git
   track: master
-  ref: epoch-1.12.0-15-g9b5836653587684981ef7606347c393ec3344a2a
+  ref: epoch-1.12.0-18-g15b1182e28891e25892ac62602e6274f6d3d8a95
 - kind: cargo2
   url: "crates:"
   ref:

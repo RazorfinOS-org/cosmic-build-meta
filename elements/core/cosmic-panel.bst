@@ -21,7 +21,7 @@ sources:
 - kind: git_repo
   url: github:pop-os/cosmic-panel.git
   track: master
-  ref: epoch-1.12.0-12-g643d702a3f5b69f858d57efb2943d829f9c224cb
+  ref: epoch-1.12.0-13-g52b13c3c7d4c255ff662450a7f8edaadb50dcfc3
 - kind: cargo2
   url: "crates:"
   ref:
@@ -79,8 +79,8 @@ sources:
     sha: 175571dd1d178ced59193a6fc02dde1b972eb0bc56c892cde9beeceac5bf0f6b
   - kind: registry
     name: async-task
-    version: 4.7.1
-    sha: 8b75356056920673b02621b35afd0f7dda9306d03c79a30f5c56c44cf256e3de
+    version: 4.8.0
+    sha: ba73fde82d895a41b0f864a3657264424d9804474e343edc5ca2a4a804218736
   - kind: registry
     name: async-trait
     version: 0.1.92
@@ -96,8 +96,8 @@ sources:
     sha: 2b9074f2376d0e79a52581f29bf4344601362925d3527fd7070af17b1d7a1f79
   - kind: registry
     name: autocfg
-    version: 1.5.1
-    sha: f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53
+    version: 1.5.2
+    sha: 107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c
   - kind: registry
     name: backtrace
     version: 0.3.77
@@ -132,16 +132,12 @@ sources:
     sha: 0d8c1fef690941d3e7788d328517591fecc684c084084702d6ff1641e993699a
   - kind: registry
     name: block-buffer
-    version: 0.10.4
-    sha: 3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71
-  - kind: registry
-    name: block-buffer
-    version: 0.12.1
-    sha: d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa
+    version: 0.12.2
+    sha: b0f73270c90b44a606fe795a9343b4dcdde2ba004e100a2657480afc6c70dfd7
   - kind: registry
     name: borsh
-    version: 1.8.1
-    sha: 553c5d846a6ba5150c65e3b1b8ec073bcf1abc20f9b7220de384a4443ea4e20a
+    version: 1.9.0
+    sha: 8a1f4a482976d8fcdf7c3077aace5d52caadd1a736cd79dbceeb339a934c6706
   - kind: registry
     name: bstr
     version: 1.14.0
@@ -151,7 +147,7 @@ sources:
     version: 0.5.0
     sha: 3b5ab9db53bcda568284df0fd39f6eac24ad6f7ba7ff1168b9e76eba6576b976
   - kind: git
-    commit: 56750c7695b6000fe7feddb1ab5f90498dab9840
+    commit: 8099ff990cc593d9338f86b19c2f569229ff7875
     repo: github:pop-os/libcosmic
     name: build_helpers
     version: 0.14.0
@@ -185,12 +181,12 @@ sources:
     sha: 43b32313e937c8721c9d17ee9bf60699a6402b4b7c2cb6ac1bee0ffcaa4b4e5e
   - kind: registry
     name: calloop-wayland-source
-    version: 0.4.1
-    sha: 138efcf0940a02ebf0cc8d1eff41a1682a46b431630f4c52450d6265876021fa
+    version: 0.4.2
+    sha: 7a880c6498e560cfad23e5a13ef48fcbc3a30839df17a421c5d265c4d9458e26
   - kind: registry
     name: cc
-    version: 1.12.0
-    sha: 95e45cf2980b2d467be49a9ed942c9179b701063a7ca3d037de7ee9bd67f8d66
+    version: 1.14.0
+    sha: e2c83b047f9bcb5587644e37662f4d130495e397921920a78a9f7508bb9f9fc9
   - kind: registry
     name: cfg-if
     version: 1.0.5
@@ -205,8 +201,8 @@ sources:
     sha: 65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06
   - kind: registry
     name: clipboard-win
-    version: 5.4.3
-    sha: 052af7878466feccda12ba7a6a67d019d712f296809559b47c12c8cc196d3a9a
+    version: 5.5.0
+    sha: 9b76efc7832e7f5d7c01ab24ca5cd8041a47dd58e2f6054bfb53a815a2b4bf6f
   - kind: git
     commit: f68595ee0e62fbd6589f4709b5aaa5c3c7ea5f6c
     repo: github:pop-os/window_clipboard.git
@@ -250,8 +246,8 @@ sources:
     sha: 4ca0197aee26d1ae37445ee532fefce43251d24cc7c166799f4d46817f1d3973
   - kind: registry
     name: configparser
-    version: 3.3.0
-    sha: 031ad3d167622974ed636505ae4556267ed4aa2aea0464122fa6bc9698a32825
+    version: 3.3.1
+    sha: 40f747c3de33d741432bfc02fcdf4ab8f7cf790fac607621c0231a5e00716b61
   - kind: registry
     name: const-oid
     version: 0.10.3
@@ -282,12 +278,12 @@ sources:
     name: cosmic-client-toolkit
     version: 0.2.0
   - kind: git
-    commit: 56750c7695b6000fe7feddb1ab5f90498dab9840
+    commit: 8099ff990cc593d9338f86b19c2f569229ff7875
     repo: github:pop-os/libcosmic
     name: cosmic-config
     version: 1.0.0
   - kind: git
-    commit: 56750c7695b6000fe7feddb1ab5f90498dab9840
+    commit: 8099ff990cc593d9338f86b19c2f569229ff7875
     repo: github:pop-os/libcosmic
     name: cosmic-config-derive
     version: 1.0.0
@@ -297,7 +293,7 @@ sources:
     name: cosmic-freedesktop-icons
     version: 0.4.0
   - kind: git
-    commit: ec04a74d4f68be668d4b4b1e8f6a78ea413e167c
+    commit: e96d61bbc50658816b6cf8a161ee2de15ba32634
     repo: github:pop-os/cosmic-notifications
     name: cosmic-notifications-config
     version: 1.12.0
@@ -307,7 +303,7 @@ sources:
     name: cosmic-protocols
     version: 0.2.0
   - kind: git
-    commit: 6ccc9fbf034220f0142bc907a7d7513b49aba0e1
+    commit: 895b6a1015cd82f1f78de4f766584c0f3cbe8200
     repo: github:pop-os/dbus-settings-bindings
     name: cosmic-settings-daemon-zbus
     version: 1.0.0
@@ -316,18 +312,14 @@ sources:
     version: 0.19.0
     sha: be17b688510d934ce13f48a2beba700e11583e281e0fda99c22bb256a14eda73
   - kind: git
-    commit: 56750c7695b6000fe7feddb1ab5f90498dab9840
+    commit: 8099ff990cc593d9338f86b19c2f569229ff7875
     repo: github:pop-os/libcosmic
     name: cosmic-theme
     version: 1.0.0
   - kind: registry
     name: cpufeatures
-    version: 0.2.17
-    sha: 59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280
-  - kind: registry
-    name: cpufeatures
-    version: 0.3.1
-    sha: 5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566
+    version: 0.3.2
+    sha: 792875f53bfca91efff5671af88fdc4e2522c9f2252002f23045316c3aaaba4f
   - kind: registry
     name: crc32fast
     version: 1.5.6
@@ -347,10 +339,6 @@ sources:
       rev: e429a025df36ab8145708acb309080ae3deec17a
     name: cryoglyph
     version: 0.1.0
-  - kind: registry
-    name: crypto-common
-    version: 0.1.7
-    sha: 78c8292055d1c1df0cce5d180393dc8cce0abec0a7102adb6c7b1eef6016d60a
   - kind: registry
     name: crypto-common
     version: 0.2.2
@@ -393,10 +381,6 @@ sources:
     sha: dc05a5d33db20c784f873e84934ad94bb209a090987ac5f62fede2c178234f23
   - kind: registry
     name: digest
-    version: 0.10.7
-    sha: 9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292
-  - kind: registry
-    name: digest
     version: 0.11.3
     sha: f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2
   - kind: registry
@@ -430,6 +414,10 @@ sources:
     name: downcast-rs
     version: 1.2.1
     sha: 75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2
+  - kind: registry
+    name: downcast-rs
+    version: 2.0.2
+    sha: 117240f60069e65410b3ae1bb213295bd828f707b5bec6596a1afc8793ce0cbc
   - kind: registry
     name: drm
     version: 0.11.1
@@ -512,8 +500,8 @@ sources:
     sha: 59a98bbaacea1c0eb6a0876280051b892eb73594fd90cf3b20e9c817029c57d2
   - kind: registry
     name: find-msvc-tools
-    version: 0.1.16
-    sha: 3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8
+    version: 0.1.18
+    sha: 4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1
   - kind: registry
     name: flate2
     version: 1.1.11
@@ -564,8 +552,8 @@ sources:
     sha: 835ae9d781464a79026cde387f9cbc650c9a4909d7cf7e658b127e3c35d2f35d
   - kind: registry
     name: fontconfig-parser
-    version: 0.5.8
-    sha: bbc773e24e02d4ddd8395fd30dc147524273a83e54e0f312d986ea30de5f5646
+    version: 0.5.9
+    sha: 371ed091fc542446597d799cc6fe2839f763edd49b89208b4cad2973674452dd
   - kind: registry
     name: fontdb
     version: 0.23.0
@@ -635,10 +623,6 @@ sources:
     version: 0.4.0
     sha: c13a5f2acc785d8fb6bf6b7ab6bfb0ef5dad4f4d97e8e70bb8e470722312f76f
   - kind: registry
-    name: generic-array
-    version: 0.14.7
-    sha: 85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a
-  - kind: registry
     name: gethostname
     version: 1.1.0
     sha: 1bd49230192a3797a9a4d6abe9b3eed6f7fa4c8a8a4947977c6f80025f92cbd8
@@ -652,8 +636,8 @@ sources:
     sha: 899def5c37c4fd7b2664648c28120ecec138e4d395b459e5ca34f9cce2dd77fd
   - kind: registry
     name: getrandom
-    version: 0.4.3
-    sha: 300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099
+    version: 0.4.4
+    sha: 5f75376cdd048a779756122d303fbc591883b726d51683b0d6f681990d188f3f
   - kind: registry
     name: gettext-rs
     version: 0.8.0
@@ -668,8 +652,8 @@ sources:
     sha: 4ae047235e33e2829703574b54fdec96bfbad892062d97fed2f76022287de61b
   - kind: registry
     name: gimli
-    version: 0.34.0
-    sha: 1033caf0b349c518623b5396bfb2cf0bddf44f0306d543a250e5743297aafd10
+    version: 0.34.1
+    sha: 2b83c778dfa203a4d6e56e6669997027f9ff599f84068cb77b1384f4f2a6628b
   - kind: registry
     name: gl_generator
     version: 0.14.0
@@ -680,8 +664,8 @@ sources:
     sha: 151665d9be52f9bb40fc7966565d39666f2d1e69233571b71b87791c7e0528b3
   - kind: registry
     name: glam
-    version: 0.33.12
-    sha: 37bfe73dc8ec21f54d181e5a60554327ec3f1c600c455a75ccbfc65d2106a6c4
+    version: 0.34.3
+    sha: 627003914c6057c9c8f0832ee4f870b5a4f599d0cfa83f4072675114860cd0ff
   - kind: registry
     name: guillotiere
     version: 0.6.2
@@ -724,8 +708,8 @@ sources:
     sha: dfa686283ad6dd069f105e5ab091b04c62850d3e4cf5d67debad1933f55023df
   - kind: registry
     name: hybrid-array
-    version: 0.4.15
-    sha: 27f864f10dfb56725ce5ce5472bc52252c8f93a4ab86327122cebf62c5f59a17
+    version: 0.4.16
+    sha: bddab54b28b8a2c2c8b5c976a5a325b3f166910cf5b0f64f0a415e9317072a89
   - kind: registry
     name: i18n-config
     version: 0.4.8
@@ -743,57 +727,57 @@ sources:
     version: 0.8.4
     sha: 0f2cc0e0523d1fe6fc2c6f66e5038624ea8091b3e7748b5e8e0c84b1698db6c2
   - kind: git
-    commit: 56750c7695b6000fe7feddb1ab5f90498dab9840
+    commit: 8099ff990cc593d9338f86b19c2f569229ff7875
     repo: github:pop-os/libcosmic
     name: iced
     version: 0.14.0
   - kind: git
-    commit: 56750c7695b6000fe7feddb1ab5f90498dab9840
+    commit: 8099ff990cc593d9338f86b19c2f569229ff7875
     repo: github:pop-os/libcosmic
     name: iced_core
     version: 0.14.0
   - kind: git
-    commit: 56750c7695b6000fe7feddb1ab5f90498dab9840
+    commit: 8099ff990cc593d9338f86b19c2f569229ff7875
     repo: github:pop-os/libcosmic
     name: iced_debug
     version: 0.14.0
   - kind: git
-    commit: 56750c7695b6000fe7feddb1ab5f90498dab9840
+    commit: 8099ff990cc593d9338f86b19c2f569229ff7875
     repo: github:pop-os/libcosmic
     name: iced_futures
     version: 0.14.0
   - kind: git
-    commit: 56750c7695b6000fe7feddb1ab5f90498dab9840
+    commit: 8099ff990cc593d9338f86b19c2f569229ff7875
     repo: github:pop-os/libcosmic
     name: iced_graphics
     version: 0.14.0
   - kind: git
-    commit: 56750c7695b6000fe7feddb1ab5f90498dab9840
+    commit: 8099ff990cc593d9338f86b19c2f569229ff7875
     repo: github:pop-os/libcosmic
     name: iced_program
     version: 0.14.0
   - kind: git
-    commit: 56750c7695b6000fe7feddb1ab5f90498dab9840
+    commit: 8099ff990cc593d9338f86b19c2f569229ff7875
     repo: github:pop-os/libcosmic
     name: iced_renderer
     version: 0.14.0
   - kind: git
-    commit: 56750c7695b6000fe7feddb1ab5f90498dab9840
+    commit: 8099ff990cc593d9338f86b19c2f569229ff7875
     repo: github:pop-os/libcosmic
     name: iced_runtime
     version: 0.14.0
   - kind: git
-    commit: 56750c7695b6000fe7feddb1ab5f90498dab9840
+    commit: 8099ff990cc593d9338f86b19c2f569229ff7875
     repo: github:pop-os/libcosmic
     name: iced_tiny_skia
     version: 0.14.0
   - kind: git
-    commit: 56750c7695b6000fe7feddb1ab5f90498dab9840
+    commit: 8099ff990cc593d9338f86b19c2f569229ff7875
     repo: github:pop-os/libcosmic
     name: iced_wgpu
     version: 0.14.0
   - kind: git
-    commit: 56750c7695b6000fe7feddb1ab5f90498dab9840
+    commit: 8099ff990cc593d9338f86b19c2f569229ff7875
     repo: github:pop-os/libcosmic
     name: iced_widget
     version: 0.14.2
@@ -851,8 +835,8 @@ sources:
     sha: edcd27d72f2f071c64249075f42e205ff93c9a4c5f6c6da53e79ed9f9832c285
   - kind: registry
     name: indexmap
-    version: 2.14.2
-    sha: cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855
+    version: 2.15.0
+    sha: 79f7d9f3c5adb32b20c91a75e49ba642d67cf8a0c3df7432e685f2bfefa14b78
   - kind: registry
     name: inotify
     version: 0.11.5
@@ -879,16 +863,16 @@ sources:
     sha: 3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4
   - kind: registry
     name: jiff
-    version: 1.1.0
-    sha: 379ed44bd4e16d3926160e2b3a78b79ca0952ef5c037f124f554842ba272ef92
+    version: 1.1.1
+    sha: 9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec
   - kind: registry
     name: jiff-core
-    version: 1.1.0
-    sha: 0df46fc314b4f458aee614afcd8676ed6cb3637413aa359d47d2646cbc038b79
+    version: 1.1.1
+    sha: b1f918f02a7e79250969f68b51dd20caaf737427f9d48d66067690338cbce62c
   - kind: registry
     name: jiff-static
-    version: 1.1.0
-    sha: 27b729c549d3efb5855b3c80b0ee8ee1850d56330a127382fe2760965741c1f3
+    version: 1.1.1
+    sha: b59343d353d716f83000dd6cb7aad197cdb44001e4ada78d71f93d4e57bb851b
   - kind: registry
     name: jiff-tzdb
     version: 1.0.0
@@ -943,7 +927,7 @@ sources:
     version: 0.2.191
     sha: 65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a
   - kind: git
-    commit: 56750c7695b6000fe7feddb1ab5f90498dab9840
+    commit: 8099ff990cc593d9338f86b19c2f569229ff7875
     repo: github:pop-os/libcosmic
     name: libcosmic
     version: 1.0.0
@@ -1041,8 +1025,8 @@ sources:
     sha: d1525a2a28c7f4fa0fc98bb91ae755d1e2d1505079e05539e35bc876b5d65ae9
   - kind: registry
     name: memchr
-    version: 2.8.3
-    sha: cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98
+    version: 2.8.4
+    sha: 4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36
   - kind: registry
     name: memmap2
     version: 0.9.12
@@ -1076,12 +1060,12 @@ sources:
     sha: b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c
   - kind: registry
     name: mio
-    version: 1.2.5
-    sha: 20521a903f02b0a573cd6840e9d0a5a0cc043d361fe924092cd70f8556cc9c4a
+    version: 1.2.6
+    sha: 2cdc282e00476816b4c0672d24e3cbf09caf9fef4916d8910fd9ffcefaebdc0b
   - kind: registry
     name: moxcms
-    version: 0.8.1
-    sha: bb85c154ba489f01b25c0d36ae69a87e4a1c73a72631fc6c0eb6dde34a73e44b
+    version: 0.8.2
+    sha: c43bc72de2af4ccf9054523f29f90a5d5358c7fa55b10cbed92de2208ba71191
   - kind: registry
     name: mutate_once
     version: 0.1.2
@@ -1224,8 +1208,8 @@ sources:
     sha: 60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61
   - kind: registry
     name: polling
-    version: 3.11.0
-    sha: 5d0e4f59085d47d8241c88ead0f274e8a0cb551f3625263c05eb8dd897c34218
+    version: 3.12.0
+    sha: 7ef68681b8567f8908e84dbaf3e0ca8d6200671d9c4b6b791b6ced20341465bb
   - kind: registry
     name: portable-atomic
     version: 1.15.0
@@ -1268,8 +1252,8 @@ sources:
     sha: 4488a4a36b9a4ba6b9334a32a39971f77c1436ec82c38707bce707699cc3bbcb
   - kind: registry
     name: pxfm
-    version: 0.1.30
-    sha: d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea
+    version: 0.2.2
+    sha: 9d5207175643fe365c695fd1305b42d6092df342c55a9e9468fed7f65b6ad54f
   - kind: registry
     name: quick-error
     version: 2.0.1
@@ -1288,12 +1272,12 @@ sources:
     sha: 69cdb34c158ceb288df11e18b4bd39de994f6657d83847bdffdbd7f346754b0f
   - kind: registry
     name: r-efi
-    version: 6.0.0
-    sha: f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf
+    version: 7.2.0
+    sha: 985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4
   - kind: registry
     name: rand
-    version: 0.10.4
-    sha: 8f6fa277c67e6ea590466f04c3fe82cb509f0864fe470643e5570de9514a9b11
+    version: 0.10.5
+    sha: c3c39e495a89562f371647a166266ac5e2e5e1734a9961edbf41222eab2697d7
   - kind: registry
     name: rand
     version: 0.8.8
@@ -1336,8 +1320,8 @@ sources:
     sha: 7b634fabf032fab15307ffd272149b622260f55974d9fad689292a5d33df02e5
   - kind: registry
     name: read-fonts
-    version: 0.41.0
-    sha: 046a7d674daf459825b32f5062056d6882db0d2f5a479fbd76ccfc870ac18709
+    version: 0.47.0
+    sha: a39d2f8f681030a7bcbbcf3e8568775ac2393afd51401a2e2133ee89e3953897
   - kind: registry
     name: redox_syscall
     version: 0.5.18
@@ -1384,8 +1368,8 @@ sources:
     sha: 6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97
   - kind: registry
     name: roxmltree
-    version: 0.21.2
-    sha: 9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907
+    version: 0.21.3
+    sha: 4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a
   - kind: registry
     name: rust-embed
     version: 8.14.0
@@ -1408,8 +1392,8 @@ sources:
     sha: 08d43f7aa6b08d49f382cde6a7982047c3426db949b1424bc4b7ec9ae12c6ce2
   - kind: registry
     name: rustc-hash
-    version: 2.1.3
-    sha: 6b1e7f9a428571be2dc5bc0505c13fb6bf936822b894ec87abf8a08a4e51742d
+    version: 2.1.5
+    sha: 2af34bff64b5830c0d8e220b4e63492bc310b6abc7a97cd7dd4e28899b98ffbf
   - kind: registry
     name: rustix
     version: 0.38.44
@@ -1444,28 +1428,24 @@ sources:
     sha: 2ab42ca02749e120097e328d91d415325bdf43b1c72c4c8badf37375fe40a813
   - kind: registry
     name: serde
-    version: 1.0.229
-    sha: 4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba
+    version: 1.0.230
+    sha: 8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9
   - kind: registry
     name: serde_core
-    version: 1.0.229
-    sha: 67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48
+    version: 1.0.230
+    sha: 10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28
   - kind: registry
     name: serde_derive
-    version: 1.0.229
-    sha: e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348
+    version: 1.0.230
+    sha: b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e
   - kind: registry
     name: serde_json
-    version: 1.0.154
-    sha: e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6
+    version: 1.0.157
+    sha: debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc
   - kind: registry
     name: serde_repr
     version: 0.1.21
     sha: 8d3b1629de253c70a0508c3899572da79ca359fdab27c7920ff00406df418906
-  - kind: registry
-    name: sha2
-    version: 0.10.9
-    sha: a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283
   - kind: registry
     name: sha2
     version: 0.11.3
@@ -1484,8 +1464,8 @@ sources:
     sha: f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba
   - kind: registry
     name: signal-hook-registry
-    version: 1.4.8
-    sha: c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b
+    version: 1.4.9
+    sha: e8688983a5d291cd2220e0f2823aa7b29a2c221ae7066b5815408ea3a3808a34
   - kind: registry
     name: simd-adler32
     version: 0.3.10
@@ -1496,16 +1476,16 @@ sources:
     sha: 7a9c6883ca9c3c7c90e888de77b7a5c849c779d25d74a1269b0218b14e8b136c
   - kind: registry
     name: siphasher
-    version: 1.0.4
-    sha: 33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256
+    version: 1.0.5
+    sha: 54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e
   - kind: registry
     name: skrifa
     version: 0.40.0
     sha: 7fbdfe3d2475fbd7ddd1f3e5cf8288a30eb3e5f95832829570cd88115a7434ac
   - kind: registry
     name: skrifa
-    version: 0.44.0
-    sha: 819ab7d62b1d3e72d9d9dea5650bac30424f9111364bb94928dbf5ecad1baa68
+    version: 0.50.0
+    sha: e85ba678a6023a063d0a78c8770f1c166674ef46af13523d05eff67430f79dfe
   - kind: registry
     name: slab
     version: 0.4.12
@@ -1519,10 +1499,10 @@ sources:
     version: 1.16.6
     sha: 3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59
   - kind: git
-    commit: 0ff00983b6007257a7a161a4fe8b14a778e2ac8f
+    commit: 82b88fd40dfe0c15bf2823d20964082911909d1c
     repo: github:smithay/smithay
     query:
-      rev: 0ff0098
+      rev: 82b88fd
     name: smithay
     version: 0.7.0
   - kind: registry
@@ -1542,8 +1522,8 @@ sources:
     sha: eeb7109d23f319619d4cc0de5464613c8b7b1a09db2774a58101459cf6be2f10
   - kind: registry
     name: socket2
-    version: 0.6.5
-    sha: c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4
+    version: 0.6.7
+    sha: 6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b
   - kind: git
     commit: c2b2c19ddb38ff17495643699f97cb1f2064a1be
     repo: github:pop-os/softbuffer
@@ -1577,8 +1557,8 @@ sources:
     sha: 68c7541fff44b35860c1a7a47a7cadf3e4a304c457b58f9870d9706ece028afc
   - kind: registry
     name: swash
-    version: 0.2.10
-    sha: 6c2499c2d826531388872b2268718aed907a39bd785ab0dcfe57fab26283f92e
+    version: 0.2.11
+    sha: e6f621388fa1ef631c2d6e6349da3c850ef3a06df6b8c883b4ae7073046cde8e
   - kind: registry
     name: syn
     version: 2.0.119
@@ -1589,8 +1569,8 @@ sources:
     sha: 4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79
   - kind: registry
     name: sync_wrapper
-    version: 1.0.2
-    sha: 0bf256ce5efdfa370213c1dabab5935a12e49f2c58d15e9eac2870d3b4f27263
+    version: 1.0.3
+    sha: 38e2e59f9899319b8392d162b49e5c1aa92bea310f46378de43eba6e47f5aebb
   - kind: registry
     name: synstructure
     version: 0.14.0
@@ -1653,8 +1633,8 @@ sources:
     sha: fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee
   - kind: registry
     name: tokio
-    version: 1.54.1
-    sha: b52fd3255258d26fac7264ab5a76b53c13367136dc011d3d6ad4f8ed070396a3
+    version: 1.54.2
+    sha: f7702d3d4e86c25d85d951165f46c3ca888d603a63ed730268bec62f60d67312
   - kind: registry
     name: tokio-macros
     version: 2.7.2
@@ -1669,24 +1649,24 @@ sources:
     sha: f4f7f0dd8d50a853a531c426359045b1998f04219d88799810762cd4ad314234
   - kind: registry
     name: tracing
-    version: 0.1.44
-    sha: 63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100
+    version: 0.1.45
+    sha: 9261c4c33832b1ab2d4467efefbcb48b616461db0bc85dbbb398ef8058d71e77
   - kind: registry
     name: tracing-attributes
-    version: 0.1.31
-    sha: 7490cfa5ec963746568740651ac6781f701c9c5ea257c58e057f3ba8cf69e8da
+    version: 0.1.32
+    sha: a1bf18edb3c3149ac77584ae2b04ad490ff938f9acf35a61296cf105509fef64
   - kind: registry
     name: tracing-core
-    version: 0.1.36
-    sha: db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a
+    version: 0.1.37
+    sha: 35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f
   - kind: registry
     name: tracing-journald
     version: 0.3.2
     sha: 2d3a81ed245bfb62592b1e2bc153e77656d94ee6a0497683a65a12ccaf2438d0
   - kind: registry
     name: tracing-subscriber
-    version: 0.3.23
-    sha: cb7f578e5945fb242538965c2d0b04418d38ec25c79d160cd279bf0731c8d319
+    version: 0.3.24
+    sha: 9e98ad6ef3fc67ef03a0d0907ced80cb96de58862a9bcca4cb7b97405178c213
   - kind: registry
     name: ttf-parser
     version: 0.25.1
@@ -1749,8 +1729,8 @@ sources:
     sha: aa04c955db05429d464c74d495c1ee677e1866e783a4c3747f9c0cef7756cabf
   - kind: registry
     name: unicode-segmentation
-    version: 1.13.3
-    sha: c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8
+    version: 1.14.0
+    sha: 8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc
   - kind: registry
     name: unicode-vo
     version: 0.1.0
@@ -1821,8 +1801,8 @@ sources:
     sha: 3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e
   - kind: registry
     name: wasmtimer
-    version: 0.4.5
-    sha: c62b7f338e4397a45d054c15a2b36a93d57cccdda7be11a7d7b045d47b5e70ce
+    version: 0.4.6
+    sha: 40b1426e555d2fbdeabacce5725a6b7e0c2d9c95bd29ef166cd2c513a1539a57
   - kind: registry
     name: wayland-backend
     version: 0.3.17
@@ -2136,32 +2116,36 @@ sources:
     sha: c3743ddbf47738d929cd1ae2e199d40d0162979dfe31aef8ae646d2bf00bf97a
   - kind: registry
     name: zlib-rs
-    version: 0.6.9
-    sha: aa76918995d776d9dd34d371030be228d021137449771493d56e29f77e4148ac
+    version: 0.6.10
+    sha: 7e4ed0bf7436019eef56a2c8f4a7a7b420b63852ef94040b93a82877682feb14
   - kind: registry
     name: zmij
     version: 1.0.23
     sha: 29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b
   - kind: registry
+    name: zocket
+    version: 0.2.1
+    sha: 5c1011bb7a399425406a26c6f596feccb54832e0aa26faec7281561a5c514cc1
+  - kind: registry
     name: zruntime
-    version: 0.2.4
-    sha: ac67096b97c00742108c4674db6bb6178adb78c4b66a506b0e4a7a9593aa5d9e
+    version: 0.2.5
+    sha: 48c0667dd8e1db295f4b839a567215743351653ab1668026f47bf8ebc848eb23
   - kind: registry
     name: zune-core
     version: 0.4.12
     sha: 3f423a2c17029964870cfaabb1f13dfab7d092a62a29a89264f4d36990ca414a
   - kind: registry
     name: zune-core
-    version: 0.5.4
-    sha: c1a65ee146f41cb456b005bc898af3ab1495ded4ee61ac3637103f40ccacac18
+    version: 0.5.5
+    sha: 3514e5fd6f1c692bc739bae3db0800e91556c305919b06c4d757f69be1da4453
   - kind: registry
     name: zune-jpeg
     version: 0.4.21
     sha: 29ce2c8a9384ad323cf564b67da86e21d3cfdff87908bc1223ed5c99bc792713
   - kind: registry
     name: zune-jpeg
-    version: 0.5.15
-    sha: 27bc9d5b815bc103f142aa054f561d9187d191692ec7c2d1e2b4737f8dbd7296
+    version: 0.5.17
+    sha: 6eb1cee40a2340f6da285a47e41ff72a40a3a62b23ded56a1612683014489165
 config:
   configure-commands: []
   build-commands:
